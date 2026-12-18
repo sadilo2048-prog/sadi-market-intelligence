@@ -69,7 +69,7 @@ jobs:
       - run: npx expo export --platform android --output-dir dist
 
   android-debug:
-    name: Build installable Android debug APK
+    name: Build standalone Android APK
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     defaults:
@@ -87,10 +87,10 @@ jobs:
       - run: corepack enable
       - run: yarn install --non-interactive
       - run: npx expo prebuild --platform android --non-interactive
-      - run: cd android && ./gradlew assembleDebug --no-daemon
+      - run: cd android && ./gradlew assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: sadi-market-intelligence-debug-apk
-          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          name: sadi-market-intelligence-standalone-apk
+          path: frontend/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
