@@ -19,12 +19,12 @@ LogBox.ignoreLogs(["Non-serializable values were found in the navigation state"]
 I18nManager.allowRTL(false);
 I18nManager.forceRTL(false);
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Vazirmatn: Vazirmatn_400Regular,
     "Vazirmatn-Medium": Vazirmatn_500Medium,
     "Vazirmatn-Bold": Vazirmatn_700Bold,
   });
-  if (!fontsLoaded) return <GestureHandlerRootView style={styles.root}/>;
+  if (!fontsLoaded && !fontError) return <GestureHandlerRootView style={styles.root}/>;
   return <GestureHandlerRootView style={styles.root}>
     <SafeAreaProvider><ErrorBoundary>
       <QueryClientProvider client={queryClient}>
