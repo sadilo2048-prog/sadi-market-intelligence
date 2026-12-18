@@ -1,96 +1,209 @@
-import asyncio
-from contextlib import suppress
-from fastapi import FastAPI, APIRouter, Query
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-from pymongo import ASCENDING, DESCENDING, IndexModel
-import os
-import logging
-from pathlib import Path
-from pydantic import BaseModel, Field
-from typing import List
-import uuid
+from __future__ import annotations
+
 from datetime import datetime, timezone
+from typing import Any
+from uuid import uuid4
 
-ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+from market import get_instrument, get_instruments
 
-INDEXES: dict[str, list[IndexModel]] = {
-    "status_checks": [
-        IndexModel([("id", ASCENDING)], name="id", unique=True),
-        IndexModel([("timestamp", DESCENDING)], name="timestamp_desc"),
-    ],
-}
+app = FastAPI(title="Sadi Market Intelligence API", version="0.2.0", description="Demo API. Market values are synthetic; no live exchange connection.")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
 
-async def ensure_indexes() -> None:
-    for collection, models in INDEXES.items():
-        for model in models:
-            try:
-                await db[collection].create_indexes([model])
-            except Exception as exc:
-                logging.getLogger(__name__).error("ensure_indexes(%s.%s): %s", collection, model.document["name"], exc)
+DATA_MODE = "sample"
+INITIAL_CASH = 10_000_000_000  # Rial: one billion Toman
+paper = {"cash": INITIAL_CASH, "trades": [], "positions": {}}
+watchlist: set[str] = set()
+price_alerts: list[dict[str, Any]] = []
+alerts: list[dict[str, Any]] = []
+reports: list[dict[str, Any]] = []
 
-app = FastAPI()
+def now_iso(): return datetime.now(timezone.utc).isoformat()
 
-@app.get("/health", include_in_schema=False)
-@app.head("/health", include_in_schema=False)
-async def health():
-    return {"status": "ok"}
+def market_value():
+    total = 0
+    for symbol, pos in paper["positions"].items():
+        inst = get_instrument(symbol)
+        if inst: total += int(pos["qty"] * inst["quote"]["price"])
+    return total
 
-api_router = APIRouter(prefix="/api")
+def account_payload():
+    positions = []
+    for symbol, pos in paper["positions"].items():
+        inst = get_instrument(symbol)
+        if not inst: continue
+        price = inst["quote"]["price"]
+        value = int(pos["qty"] * price)
+        cost = int(pos["cost"])
+        pnl = value - cost
+        positions.append({"symbol": symbol, "qty": pos["qty"], "value": value, "pnl": pnl, "pnl_pct": (pnl / cost * 100) if cost else 0, "weight_pct": 0, "sector": inst["quote"]["sector"]})
+    equity = paper["cash"] + sum(p["value"] for p in positions)
+    for p in positions: p["weight_pct"] = p["value"] / equity * 100 if equity else 0
+    initial = INITIAL_CASH
+    pnl = equity - initial
+    return {"cash": paper["cash"], "equity": equity, "total_pnl": pnl, "total_pnl_pct": pnl / initial * 100, "trades_count": len(paper["trades"]), "positions": positions, "trades": list(reversed(paper["trades"][-100:])), "data_mode": DATA_MODE}
 
-class StatusCheck(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+class WatchInput(BaseModel):
+    symbol: str
+class OrderInput(BaseModel):
+    symbol: str
+    side: str
+    qty: int = Field(gt=0, le=100000000)
+class AlertInput(BaseModel):
+    symbol: str
+    kind: str
+    target: float = Field(gt=0)
+class RiskInput(BaseModel):
+    risk_pct: float = Field(gt=0, le=10)
+    entry: float = Field(gt=0)
+    stop: float = Field(gt=0)
+class BacktestInput(BaseModel):
+    symbol: str
+    strategy: str
+    capital: float = Field(gt=0)
+    slippage_pct: float = Field(ge=0, le=10)
+class ScenarioInput(BaseModel):
+    index_change_pct: float = Field(ge=-100, le=1000)
+    fx_change_pct: float = Field(ge=-100, le=1000)
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+@app.get("/health")
+def health(): return {"status":"ok","data_mode":DATA_MODE}
 
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+@app.get("/api/market/overview")
+def market_overview():
+    rows = get_instruments()
+    positive = sum(1 for x in rows if x["change_pct"] > 0)
+    negative = sum(1 for x in rows if x["change_pct"] < 0)
+    return {"data_mode":DATA_MODE,"index":{"value":2_350_000,"change_pct":0.42},"market_status":"داده نمونه","breadth":{"positive":positive,"negative":negative},"real_money_flow":0,"total_value_traded":sum(x["price"]*100000 for x in rows),"monitor":{"top_gainers":sorted(rows,key=lambda x:x["change_pct"],reverse=True)[:3],"top_losers":sorted(rows,key=lambda x:x["change_pct"])[:3]}}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
+@app.get("/api/instruments")
+def instruments(): return get_instruments()
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks(limit: int = Query(20, ge=1, le=100)):
-    status_checks = await db.status_checks.find({}, {"_id": 0}).sort("timestamp", -1).limit(limit).to_list(limit)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+@app.get("/api/instruments/{symbol}")
+def instrument(symbol: str):
+    item=get_instrument(symbol)
+    if not item: raise HTTPException(404,"نماد پیدا نشد")
+    return item
 
-app.include_router(api_router)
+@app.post("/api/instruments/{symbol}/ai")
+def instrument_ai(symbol: str):
+    item=get_instrument(symbol)
+    if not item: raise HTTPException(404,"نماد پیدا نشد")
+    item["ai"]={"content":"این تحلیل صرفاً متن نمونه برای بررسی رابط کاربری است. داده زنده، تحلیل هوشمند واقعی یا توصیه سرمایه‌گذاری ارائه نشده است.","created_at":now_iso()}
+    return {"ok":True,"data_mode":DATA_MODE}
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+@app.get("/api/opportunities")
+def opportunities():
+    out=[]
+    for i,item in enumerate(get_instruments()):
+        out.append({"symbol":item["symbol"],"signal":"neutral","score":55-i,"entry":int(item["price"]*.995),"stop_loss":int(item["price"]*.965),"take_profit_1":int(item["price"]*1.05),"reasons_not_to_trade":["داده نمونه است؛ سیگنال قابل استفاده معاملاتی نیست."],"data_mode":DATA_MODE})
+    return out
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+@app.get("/api/watchlist")
+def get_watchlist(): return [{"symbol":s} for s in sorted(watchlist)]
+@app.post("/api/watchlist")
+def add_watchlist(body: WatchInput):
+    if not get_instrument(body.symbol): raise HTTPException(404,"نماد پیدا نشد")
+    watchlist.add(body.symbol); return {"ok":True}
+@app.delete("/api/watchlist/{symbol}")
+def remove_watchlist(symbol: str): watchlist.discard(symbol); return {"ok":True}
 
-@app.on_event("startup")
-async def start_index_build():
-    app.state.index_task = asyncio.create_task(ensure_indexes())
+@app.post("/api/price-alerts")
+def create_price_alert(body: AlertInput):
+    if not get_instrument(body.symbol): raise HTTPException(404,"نماد پیدا نشد")
+    if body.kind not in {"entry","stop_loss","take_profit"}: raise HTTPException(400,"نوع هشدار نامعتبر است")
+    item={"id":str(uuid4()),"symbol":body.symbol,"kind":body.kind,"target":body.target,"created_at":now_iso(),"read":False}
+    price_alerts.append(item); alerts.append({"id":item["id"],"title":f"هشدار {body.kind} برای {body.symbol}","category":"price","created_at":item["created_at"],"read":False})
+    return item
 
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    app.state.index_task.cancel()
-    with suppress(asyncio.CancelledError):
-        await app.state.index_task
-    client.close()
+@app.get("/api/alerts")
+def get_alerts(): return {"items":list(reversed(alerts)),"unread":sum(1 for a in alerts if not a["read"]),"data_mode":DATA_MODE}
+@app.post("/api/alerts/read-all")
+def read_all_alerts():
+    for a in alerts: a["read"]=True
+    return {"ok":True}
+
+@app.get("/api/reports")
+def get_reports(): return {"items":list(reversed(reports)),"data_mode":DATA_MODE}
+@app.post("/api/reports/generate")
+def generate_report():
+    item={"id":str(uuid4()),"title":"گزارش نمونه بازار","created_at":now_iso(),"content":"## گزارش نمایشی\n\nاین گزارش از داده‌های ساختگی تولید شده و تحلیل زنده بازار نیست.","opportunities":opportunities()[:5],"data_mode":DATA_MODE}
+    reports.append(item); return item
+@app.get("/api/reports/{report_id}")
+def report_detail(report_id: str):
+    item=next((r for r in reports if r["id"]==report_id),None)
+    if not item: raise HTTPException(404,"گزارش پیدا نشد")
+    return item
+
+@app.get("/api/paper/account")
+def paper_account(): return account_payload()
+@app.post("/api/paper/reset")
+def reset_paper():
+    paper["cash"]=INITIAL_CASH; paper["trades"].clear(); paper["positions"].clear()
+    return account_payload()
+@app.post("/api/paper/orders")
+def paper_order(body: OrderInput):
+    inst=get_instrument(body.symbol)
+    if not inst: raise HTTPException(404,"نماد پیدا نشد")
+    if body.side not in {"buy","sell"}: raise HTTPException(400,"جهت معامله نامعتبر است")
+    price=int(inst["quote"]["price"]*(1.002 if body.side=="buy" else .998))
+    gross=price*body.qty; fee_rate=.00371 if body.side=="buy" else .0088; fee=int(gross*fee_rate)
+    pos=paper["positions"].get(body.symbol,{"qty":0,"cost":0})
+    if body.side=="buy":
+        total=gross+fee
+        if total>paper["cash"]: raise HTTPException(400,"موجودی نقد کافی نیست")
+        paper["cash"]-=total; pos["qty"]+=body.qty; pos["cost"]+=total; paper["positions"][body.symbol]=pos
+    else:
+        if body.qty>pos["qty"]: raise HTTPException(400,"تعداد فروش از دارایی بیشتر است")
+        proceeds=gross-fee; avg=pos["cost"]/pos["qty"] if pos["qty"] else 0
+        pos["qty"]-=body.qty; pos["cost"]=max(0,int(pos["cost"]-avg*body.qty)); paper["cash"]+=proceeds
+        if pos["qty"]==0: paper["positions"].pop(body.symbol,None)
+    trade={"id":str(uuid4()),"symbol":body.symbol,"side":body.side,"qty":body.qty,"price":price,"fee":fee,"created_at":now_iso()}
+    paper["trades"].append(trade)
+    return {"trade":trade,"account":account_payload(),"data_mode":DATA_MODE}
+
+@app.post("/api/risk/size")
+def risk_size(body: RiskInput):
+    if body.entry<=body.stop: raise HTTPException(400,"قیمت ورود باید از حد ضرر بیشتر باشد")
+    equity=account_payload()["equity"]; risk_cash=equity*body.risk_pct/100
+    per_share=body.entry-body.stop
+    qty=max(0,int(risk_cash/per_share))
+    value=qty*body.entry
+    return {"qty":qty,"position_value":value,"position_pct":value/equity*100 if equity else 0,"max_loss":risk_cash,"warnings":["این محاسبه بر پایه موجودی آزمایشی و قیمت ورودی دستی است."]}
+
+@app.post("/api/backtest")
+def backtest(body: BacktestInput):
+    inst=get_instrument(body.symbol)
+    if not inst: raise HTTPException(404,"نماد پیدا نشد")
+    if body.strategy not in {"sma_cross","rsi_reversion","breakout"}: raise HTTPException(400,"راهبرد نامعتبر است")
+    curve=[float(body.capital)]; trades=[]; equity=float(body.capital)
+    closes=[x["close"] for x in inst["history"]]
+    for i in range(5,len(closes)):
+        move=(closes[i]-closes[i-1])/closes[i-1]*100
+        if abs(move)>1.0:
+            ret=move-(body.slippage_pct*2)-1.251
+            equity*=1+ret/100
+            trades.append({"side":"buy" if move>0 else "sell","price":closes[i],"pnl_pct":ret,"date":inst["history"][i]["date"]})
+        curve.append(round(equity,2))
+    ret=(equity/float(body.capital)-1)*100
+    peak=curve[0]; maxdd=0
+    for v in curve:
+        peak=max(peak,v); maxdd=max(maxdd,(peak-v)/peak*100 if peak else 0)
+    wins=sum(1 for t in trades if t["pnl_pct"]>0)
+    return {"equity_curve":curve,"total_return_pct":ret,"buy_hold_return_pct":(closes[-1]/closes[0]-1)*100,"trades_count":len(trades),"win_rate_pct":wins/len(trades)*100 if trades else 0,"max_drawdown_pct":maxdd,"fees_paid":float(body.capital)*.01251,"final_equity":equity,"trades":trades,"data_mode":DATA_MODE}
+
+@app.post("/api/scenario")
+def scenario(body: ScenarioInput):
+    account=account_payload(); results=[]; impact_total=0
+    for p in account["positions"]:
+        inst=get_instrument(p["symbol"]); sector=inst["quote"]["sector"] if inst else ""
+        beta=1.0 if sector not in {"طلا","اوراق بدهی"} else .35
+        fx_sensitivity=.65 if sector in {"فلزات","طلا"} else .15
+        change=body.index_change_pct*beta+body.fx_change_pct*fx_sensitivity
+        impact=p["value"]*change/100; impact_total+=impact
+        results.append({"symbol":p["symbol"],"change_pct":change,"impact":impact})
+    equity_after=account["equity"]+impact_total
+    return {"equity":account["equity"],"impact":impact_total,"impact_pct":impact_total/account["equity"]*100 if account["equity"] else 0,"equity_after":equity_after,"positions":results,"data_mode":DATA_MODE}
