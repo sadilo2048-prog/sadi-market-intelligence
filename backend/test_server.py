@@ -1,0 +1,80 @@
+from fastapi.testclient import TestClient
+
+from server import app
+
+client = TestClient(app)
+
+
+def test_health_and_market_are_explicitly_sample():
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json()["data_mode"] == "sample"
+
+    overview = client.get("/api/market/overview")
+    assert overview.status_code == 200
+    assert overview.json()["data_mode"] == "sample"
+
+
+def test_instrument_and_watchlist_flow():
+    instruments = client.get("/api/instruments")
+    assert instruments.status_code == 200
+    symbol = instruments.json()[0]["symbol"]
+
+    detail = client.get(f"/api/instruments/{symbol}")
+    assert detail.status_code == 200
+    assert detail.json()["analysis"]["data_check"]["status"] == "sample"
+
+    added = client.post("/api/watchlist", json={"symbol": symbol})
+    assert added.status_code == 200
+    assert any(row["symbol"] == symbol for row in client.get("/api/watchlist").json())
+
+    removed = client.delete(f"/api/watchlist/{symbol}")
+    assert removed.status_code == 200
+
+
+def test_paper_trade_and_reset():
+    client.post("/api/paper/reset")
+    symbol = client.get("/api/instruments").json()[0]["symbol"]
+    order = client.post("/api/paper/orders", json={"symbol": symbol, "side": "buy", "qty": 1})
+    assert order.status_code == 200
+    assert order.json()["trade"]["side"] == "buy"
+    assert client.post("/api/paper/reset").status_code == 200
+
+
+def test_bulk_alerts_are_created_together():
+    symbol = client.get("/api/instruments").json()[0]["symbol"]
+    response = client.post(
+        "/api/price-alerts/bulk",
+        json={"symbol": symbol, "entry": 100, "stop_loss": 90, "take_profit": 120},
+    )
+    assert response.status_code == 200
+    assert {item["kind"] for item in response.json()["items"]} == {
+        "entry", "stop_loss", "take_profit"
+    }
+
+
+def test_report_generation_and_read_all():
+    generated = client.post("/api/reports/generate")
+    assert generated.status_code == 200
+    report_id = generated.json()["id"]
+    assert client.get(f"/api/reports/{report_id}").status_code == 200
+
+    assert client.post("/api/alerts/read-all").status_code == 200
+    assert client.get("/api/alerts").status_code == 200
+
+
+def test_backtest_and_risk_validation():
+    symbol = client.get("/api/instruments").json()[0]["symbol"]
+    result = client.post(
+        "/api/backtest",
+        json={"symbol": symbol, "strategy": "rsi_reversion", "capital": 1_000_000, "slippage_pct": 0.2},
+    )
+    assert result.status_code == 200
+    assert result.json()["data_mode"] == "sample"
+    assert result.json()["final_equity"] > 0
+
+    sizing = client.post(
+        "/api/risk/size",
+        json={"risk_pct": 1, "entry": 100, "stop": 95},
+    )
+    assert sizing.status_code == 200
