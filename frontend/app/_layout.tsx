@@ -1,4 +1,8 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { useFonts } from "expo-font";
+import { Vazirmatn_400Regular } from "@expo-google-fonts/vazirmatn/400Regular";
+import { Vazirmatn_500Medium } from "@expo-google-fonts/vazirmatn/500Medium";
+import { Vazirmatn_700Bold } from "@expo-google-fonts/vazirmatn/700Bold";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { I18nManager, LogBox, StyleSheet } from "react-native";
@@ -15,6 +19,12 @@ LogBox.ignoreLogs(["Non-serializable values were found in the navigation state"]
 I18nManager.allowRTL(false);
 I18nManager.forceRTL(false);
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    Vazirmatn: Vazirmatn_400Regular,
+    "Vazirmatn-Medium": Vazirmatn_500Medium,
+    "Vazirmatn-Bold": Vazirmatn_700Bold,
+  });
+  if (!fontsLoaded) return <GestureHandlerRootView style={styles.root}/>;
   return <GestureHandlerRootView style={styles.root}>
     <SafeAreaProvider><ErrorBoundary>
       <QueryClientProvider client={queryClient}>
