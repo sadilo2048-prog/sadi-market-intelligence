@@ -10,7 +10,7 @@ import { fmt, jalali } from "@/src/format";
 import { Field } from "@/src/sheet";
 import { colors, spacing } from "@/src/theme";
 import { useToast } from "@/src/toast";
-import { Btn, Card, KV, LineChart, Money, Row, SectionTitle, Txt } from "@/src/ui";
+import { Btn, Card, Chips, Header, KV, LineChart, Money, Row, SectionTitle, Txt } from "@/src/ui";
 
 const STRATS = [{ key: "sma_cross", label: "تقاطع میانگین ۲۰/۵۰" }, { key: "rsi_reversion", label: "بازگشت RSI" }, { key: "breakout", label: "شکست سقف ۲۰ روزه" }];
 
