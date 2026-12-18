@@ -33,8 +33,8 @@ yarn install
 EXPO_PUBLIC_BACKEND_URL=http://127.0.0.1:8000 npx expo start
 ```
 
-Set `EXPO_PUBLIC_BACKEND_URL` to the reachable backend base URL when building for a device. Do not commit secrets or private environment files.
+Set `EXPO_PUBLIC_BACKEND_URL` to the reachable backend base URL when building for a device. On a physical Android phone, `127.0.0.1` points to the phone itself; use the development computer's reachable LAN address or an HTTPS backend. Do not commit secrets or private environment files.
 
 ## Safety
 
-Treat all current market outputs as demonstration data only. Do not use them to make investment decisions. Real orders must always be reviewed and placed manually by the user.
+Treat all current market outputs as demonstration data only. Do not use them to make investment decisions. Real orders must always be reviewed and placed manually by the user. The demo API has no authentication, uses permissive CORS, and keeps user data in process memory; do not expose it to the public internet or use it for real accounts. Before production, add authentication, authorization, persistent storage, rate limits, restricted CORS, audit logging and provider-backed market data.
