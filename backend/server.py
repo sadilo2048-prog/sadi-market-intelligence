@@ -132,6 +132,8 @@ def create_price_alert(body: AlertInput):
 @app.post("/api/price-alerts/bulk")
 def create_bulk_price_alerts(body: AlertPlanInput):
     if not get_instrument(body.symbol): raise HTTPException(404,"نماد پیدا نشد")
+    if not body.stop_loss < body.entry < body.take_profit:
+        raise HTTPException(400,"حد ضرر باید پایین‌تر از ورود و حد سود بالاتر از ورود باشد")
     created=[]
     for kind,target in (("entry",body.entry),("stop_loss",body.stop_loss),("take_profit",body.take_profit)):
         item={"id":str(uuid4()),"symbol":body.symbol,"kind":kind,"target":target,"created_at":now_iso(),"read":False}
@@ -193,10 +195,12 @@ def risk_size(body: RiskInput):
     equity=account_payload()["equity"]; risk_cash=equity*body.risk_pct/100
     per_share=body.entry-body.stop
     per_share_with_fees=per_share + body.entry*.00371 + body.stop*.0088
-    qty=max(0,int(risk_cash/per_share_with_fees))
+    risk_limited_qty=max(0,int(risk_cash/per_share_with_fees))
+    affordable_qty=max(0,int(paper["cash"]/(body.entry*(1+.00371))))
+    qty=min(risk_limited_qty,affordable_qty)
     value=qty*body.entry
     estimated_loss=qty*per_share_with_fees
-    return {"qty":qty,"position_value":value,"position_pct":value/equity*100 if equity else 0,"max_loss":estimated_loss,"warnings":["این محاسبه بر پایه موجودی آزمایشی، قیمت دستی و کارمزد تخمینی است."]}
+    return {"qty":qty,"position_value":value,"position_pct":value/equity*100 if equity else 0,"max_loss":estimated_loss,"warnings":["این محاسبه بر پایه موجودی نقد حساب آزمایشی، قیمت دستی و کارمزد تخمینی است؛ اهرم یا اعتبار لحاظ نشده است."]}
 
 @app.post("/api/backtest")
 def backtest(body: BacktestInput):
