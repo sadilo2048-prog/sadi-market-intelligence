@@ -60,6 +60,11 @@ class AlertInput(BaseModel):
     symbol: str
     kind: str
     target: float = Field(gt=0)
+class AlertPlanInput(BaseModel):
+    symbol: str
+    entry: float = Field(gt=0)
+    stop_loss: float = Field(gt=0)
+    take_profit: float = Field(gt=0)
 class RiskInput(BaseModel):
     risk_pct: float = Field(gt=0, le=10)
     entry: float = Field(gt=0)
@@ -123,6 +128,18 @@ def create_price_alert(body: AlertInput):
     item={"id":str(uuid4()),"symbol":body.symbol,"kind":body.kind,"target":body.target,"created_at":now_iso(),"read":False}
     price_alerts.append(item); alerts.append({"id":item["id"],"title":f"هشدار {body.kind} برای {body.symbol}","category":"price","created_at":item["created_at"],"read":False})
     return item
+
+@app.post("/api/price-alerts/bulk")
+def create_bulk_price_alerts(body: AlertPlanInput):
+    if not get_instrument(body.symbol): raise HTTPException(404,"نماد پیدا نشد")
+    created=[]
+    for kind,target in (("entry",body.entry),("stop_loss",body.stop_loss),("take_profit",body.take_profit)):
+        item={"id":str(uuid4()),"symbol":body.symbol,"kind":kind,"target":target,"created_at":now_iso(),"read":False}
+        created.append(item)
+    price_alerts.extend(created)
+    for item in created:
+        alerts.append({"id":item["id"],"title":f"هشدار {item['kind']} برای {body.symbol}","category":"price","created_at":item["created_at"],"read":False})
+    return {"items":created,"ok":True}
 
 @app.get("/api/alerts")
 def get_alerts(): return {"items":list(reversed(alerts)),"unread":sum(1 for a in alerts if not a["read"]),"data_mode":DATA_MODE}
