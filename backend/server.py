@@ -20,6 +20,7 @@ watchlist: set[str] = set()
 price_alerts: list[dict[str, Any]] = []
 alerts: list[dict[str, Any]] = []
 reports: list[dict[str, Any]] = []
+ai_cache: dict[str, dict[str, str]] = {}
 
 def now_iso(): return datetime.now(timezone.utc).isoformat()
 
@@ -86,13 +87,14 @@ def instruments(): return get_instruments()
 def instrument(symbol: str):
     item=get_instrument(symbol)
     if not item: raise HTTPException(404,"نماد پیدا نشد")
+    item["ai"] = ai_cache.get(symbol)
     return item
 
 @app.post("/api/instruments/{symbol}/ai")
 def instrument_ai(symbol: str):
     item=get_instrument(symbol)
     if not item: raise HTTPException(404,"نماد پیدا نشد")
-    item["ai"]={"content":"این تحلیل صرفاً متن نمونه برای بررسی رابط کاربری است. داده زنده، تحلیل هوشمند واقعی یا توصیه سرمایه‌گذاری ارائه نشده است.","created_at":now_iso()}
+    ai_cache[symbol]={"content":"این تحلیل صرفاً متن نمونه برای بررسی رابط کاربری است. داده زنده، تحلیل هوشمند واقعی یا توصیه سرمایه‌گذاری ارائه نشده است.","created_at":now_iso()}
     return {"ok":True,"data_mode":DATA_MODE}
 
 @app.get("/api/opportunities")
