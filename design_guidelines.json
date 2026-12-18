@@ -1,0 +1,155 @@
+{
+  "app_name": "Sadi Market Intelligence",
+  "personality": "6 Glass / Luxe DARK",
+  "personality_one_liner": "A cinematic, expensive financial command center that feels like peering into an exclusive, highly structured dark-pool terminal.",
+  "color": {
+    "surface": "#0a0a0a",
+    "onSurface": "#ffffff",
+    "surfaceSecondary": "#151515",
+    "onSurfaceSecondary": "#e0e0e0",
+    "surfaceTertiary": "#1f1f1f",
+    "onSurfaceTertiary": "#cccccc",
+    "surfaceInverse": "#f8f8f8",
+    "onSurfaceInverse": "#0a0a0a",
+    "brand": "#d4af37",
+    "onBrand": "#0a0a0a",
+    "brandPrimary": "#c5a059",
+    "onBrandPrimary": "#0a0a0a",
+    "brandSecondary": "#8c7335",
+    "onBrandSecondary": "#ffffff",
+    "brandTertiary": "#332b14",
+    "onBrandTertiary": "#d4af37",
+    "success": "#2e7d32",
+    "onSuccess": "#ffffff",
+    "warning": "#f57f17",
+    "onWarning": "#000000",
+    "error": "#c62828",
+    "onError": "#ffffff",
+    "info": "#455a64",
+    "onInfo": "#ffffff",
+    "border": "#2a2a2a",
+    "borderStrong": "#c5a059",
+    "divider": "#1f1f1f",
+    "muted": "#888888"
+  },
+  "typography": {
+    "displayFontFamily": "Vazirmatn",
+    "textFontFamily": "Vazirmatn",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Handle spacing correctly dont have extra spaces where its not required, handle padding and margin corectly and subtle for buttons and components",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 6,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
+  },
+  "shadow_tier": "0",
+  "navigation": "bottom_tabs",
+  "icon_set": "Phosphor",
+  "glassmorphism": {
+    "enabled": true,
+    "do's": [
+      "Sticky headers over scrolling content",
+      "Bottom tab bar",
+      "Featured market cards with frosted glass overlay sitting on a brand-tinted backdrop",
+      "Bottom-sheet headers and drag handles"
+    ],
+    "dont's": [
+      "Form fields",
+      "Body text regions",
+      "Dense data tables or order books where clarity beats aesthetic"
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Dashboard",
+      "purpose": "High-level market overview featuring TEDPIX index, market breadth, and money flow.",
+      "states": {
+        "loading": "Centered gold-tinted spinner with 'در حال دریافت اطلاعات بازار...'",
+        "empty": "Not applicable for live dashboard, but fallback to 'No market data available' with retry CTA.",
+        "error": "Readable error message regarding connection to Codal/Market with a prominent Retry button."
+      },
+      "layout": "RTL layout. Top sticky glass header. Hero section with abstract gold background and TEDPIX large metric. Below hero: 2-column grid for market breadth and money flow. Use brandTertiary chips for data-quality badges (stale/conflict)."
+    },
+    {
+      "name": "Markets",
+      "purpose": "Browse and filter instruments (stocks, funds, bonds, options) with detailed price charts and AI analysis.",
+      "states": {
+        "loading": "Skeleton rows for instrument list.",
+        "empty": "Illustration of an empty watchlist with 'هیچ نمادی یافت نشد' and a primary CTA to search.",
+        "error": "Error fetching instruments with Retry button."
+      },
+      "layout": "RTL layout. Pinned horizontal scrollable chip row for filters (Stocks, Funds, Bonds, Options) with glass background. List items minimum 56pt height. Detail view features a large chart area, followed by tabbed sections for Technical, Fundamental, and Liquidity AI analysis."
+    },
+    {
+      "name": "Portfolio",
+      "purpose": "Manage paper trading, risk & position sizing, and scenario analysis.",
+      "states": {
+        "loading": "Centered spinner.",
+        "empty": "Illustration of an empty portfolio with 'پرتفوی شما خالی است' and a CTA to start paper trading.",
+        "error": "Error loading portfolio data with Retry button."
+      },
+      "layout": "RTL layout. Hero card showing total portfolio value (Toman prominent, Rial muted below). Stacked modules for risk calculator and position sizing. Sticky primary CTA at the bottom for 'New Paper Trade'."
+    },
+    {
+      "name": "AI Reports",
+      "purpose": "Daily AI reports, ranked opportunities (Entry/SL/TP), and alerts inbox.",
+      "states": {
+        "loading": "Skeleton cards for reports.",
+        "empty": "Illustration of an empty inbox with 'گزارش جدیدی وجود ندارد'.",
+        "error": "Error loading reports with Retry button."
+      },
+      "layout": "RTL layout. Feed of cards. Each opportunity card uses a glassmorphic overlay with clear Entry, Stop-Loss (error color), and Take-Profit (success color) levels. Include a distinct 'Reasons not to trade' section in muted text."
+    }
+  ],
+  "images": {
+    "dashboard_hero_bg": {
+      "url": "https://images.unsplash.com/photo-1760978631985-590e3b5f4057?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzF8MHwxfHNlYXJjaHwyfHxkYXJrJTIwYWJzdHJhY3QlMjBnb2xkJTIwZmluYW5jZSUyMGJhY2tncm91bmR8ZW58MHx8fHwxNzk3NTk2OTQyfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Abstract golden wave pattern on black background"
+    },
+    "analytics_bg": {
+      "url": "https://images.unsplash.com/photo-1551288049-bebda4e38f71?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MDV8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjBmaW5hbmNlJTIwZ3JhcGglMjBkYXNoYm9hcmR8ZW58MHx8fHwxNzk3NTk2OTQyfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Graphs of performance analytics on a dark screen"
+    }
+  },
+  "instructions_to_main_agent": [
+    "CRITICAL: Implement strict RTL (Right-to-Left) layout using I18nManager.forceRTL(true). Ensure all flex directions, padding (paddingStart/paddingEnd), and icons respect RTL.",
+    "CRITICAL: Use 'Vazirmatn' font for all text. Load it via expo-font from a reliable TTF URL.",
+    "CRITICAL: Implement Solar Hijri calendar for all dates using a library like jalaali-js or moment-jalaali.",
+    "CRITICAL: Dual currency display is mandatory. Show Toman as the primary, prominent value, and Rial as a muted, smaller value directly underneath or alongside it.",
+    "Use the '6 Glass / Luxe DARK' personality. The app must feel premium, cinematic, and expensive. Rely on deep blacks (#0a0a0a), lifted charcoal surfaces, and metallic gold accents (#d4af37, #c5a059).",
+    "Avoid all blues, purples, and indigos. Stick strictly to the defined color palette.",
+    "Apply glassmorphism (expo-blur with dark tint) to sticky headers, bottom tabs, and featured cards. Ensure text on glass is readable by using a translucent tinted base underneath.",
+    "For data-quality badges (stale/conflict data), use brandTertiary chips with warning/error borders to alert the user without breaking the premium aesthetic.",
+    "Ensure the 'Reasons not to trade' section in AI Reports is clearly visible but visually distinct (e.g., using muted text or a subtle warning surface) to emphasize risk management.",
+    "Never submit orders automatically. The UI must clearly reflect that this is an analysis and paper-trading tool, and real orders must be placed manually by the user."
+  ]
+}
