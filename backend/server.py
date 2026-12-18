@@ -220,7 +220,7 @@ def backtest(body: BacktestInput):
     for i in range(20,len(closes)):
         price=closes[i]
         if body.strategy=="sma_cross":
-            a=sma(i,20); b=sma(i, min(50,i+1))
+            a=sma(i,20); b=sma(i,50)
             want=bool(a is not None and b is not None and a>b)
         elif body.strategy=="rsi_reversion":
             current_rsi=rsi(i)
