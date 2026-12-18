@@ -47,8 +47,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: yarn
-          cache-dependency-path: frontend/yarn.lock
       - run: corepack enable
       - run: yarn install --non-interactive
       - run: npx tsc --noEmit
