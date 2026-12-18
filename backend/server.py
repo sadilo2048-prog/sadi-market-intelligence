@@ -192,30 +192,68 @@ def risk_size(body: RiskInput):
     if body.entry<=body.stop: raise HTTPException(400,"قیمت ورود باید از حد ضرر بیشتر باشد")
     equity=account_payload()["equity"]; risk_cash=equity*body.risk_pct/100
     per_share=body.entry-body.stop
-    qty=max(0,int(risk_cash/per_share))
+    per_share_with_fees=per_share + body.entry*.00371 + body.stop*.0088
+    qty=max(0,int(risk_cash/per_share_with_fees))
     value=qty*body.entry
-    return {"qty":qty,"position_value":value,"position_pct":value/equity*100 if equity else 0,"max_loss":risk_cash,"warnings":["این محاسبه بر پایه موجودی آزمایشی و قیمت ورودی دستی است."]}
+    estimated_loss=qty*per_share_with_fees
+    return {"qty":qty,"position_value":value,"position_pct":value/equity*100 if equity else 0,"max_loss":estimated_loss,"warnings":["این محاسبه بر پایه موجودی آزمایشی، قیمت دستی و کارمزد تخمینی است."]}
 
 @app.post("/api/backtest")
 def backtest(body: BacktestInput):
     inst=get_instrument(body.symbol)
     if not inst: raise HTTPException(404,"نماد پیدا نشد")
     if body.strategy not in {"sma_cross","rsi_reversion","breakout"}: raise HTTPException(400,"راهبرد نامعتبر است")
-    curve=[float(body.capital)]; trades=[]; equity=float(body.capital)
-    closes=[x["close"] for x in inst["history"]]
-    for i in range(5,len(closes)):
-        move=(closes[i]-closes[i-1])/closes[i-1]*100
-        if abs(move)>1.0:
-            ret=move-(body.slippage_pct*2)-1.251
-            equity*=1+ret/100
-            trades.append({"side":"buy" if move>0 else "sell","price":closes[i],"pnl_pct":ret,"date":inst["history"][i]["date"]})
+    closes=[float(x["close"]) for x in inst["history"]]
+    dates=[x["date"] for x in inst["history"]]
+    if len(closes)<25: raise HTTPException(400,"تاریخچه کافی برای بک‌تست وجود ندارد")
+    equity=float(body.capital); curve=[equity]; trades=[]; holding=False; entry_price=0.0; fees_paid=0.0
+    def sma(end_index, period):
+        sample=closes[end_index-period+1:end_index+1]
+        return sum(sample)/len(sample) if len(sample)==period else None
+    def rsi(end_index, period=14):
+        changes=[closes[j]-closes[j-1] for j in range(end_index-period+1,end_index+1)]
+        gains=sum(max(x,0) for x in changes)/period
+        losses=sum(max(-x,0) for x in changes)/period
+        if losses==0: return 100.0
+        rs=gains/losses
+        return 100-(100/(1+rs))
+    for i in range(20,len(closes)):
+        price=closes[i]
+        if body.strategy=="sma_cross":
+            a=sma(i,20); b=sma(i, min(50,i+1))
+            want=bool(a is not None and b is not None and a>b)
+        elif body.strategy=="rsi_reversion":
+            current_rsi=rsi(i)
+            want=True if current_rsi<30 else False if current_rsi>55 else holding
+        else:
+            breakout=max(closes[i-20:i])
+            want=True if price>breakout else False if price<sma(i,10) else holding
+        daily_return=(price/closes[i-1]-1) if holding else 0.0
+        equity*=1+daily_return
+        if want and not holding:
+            cost_rate=.00371+body.slippage_pct/100
+            fee=equity*cost_rate; equity-=fee; fees_paid+=fee
+            entry_price=price; holding=True
+            trades.append({"side":"buy","price":price,"pnl_pct":0.0,"date":dates[i]})
+        elif holding and not want:
+            proceeds_rate=.0088+body.slippage_pct/100
+            fee=equity*proceeds_rate; equity-=fee; fees_paid+=fee
+            pnl=(price/entry_price-1)*100 if entry_price else 0.0
+            trades.append({"side":"sell","price":price,"pnl_pct":pnl,"date":dates[i]})
+            holding=False; entry_price=0.0
         curve.append(round(equity,2))
+    if holding:
+        fee=equity*(.0088+body.slippage_pct/100); equity-=fee; fees_paid+=fee
+        pnl=(closes[-1]/entry_price-1)*100 if entry_price else 0.0
+        trades.append({"side":"sell","price":closes[-1],"pnl_pct":pnl,"date":dates[-1]})
+        curve[-1]=round(equity,2)
     ret=(equity/float(body.capital)-1)*100
-    peak=curve[0]; maxdd=0
-    for v in curve:
-        peak=max(peak,v); maxdd=max(maxdd,(peak-v)/peak*100 if peak else 0)
-    wins=sum(1 for t in trades if t["pnl_pct"]>0)
-    return {"equity_curve":curve,"total_return_pct":ret,"buy_hold_return_pct":(closes[-1]/closes[0]-1)*100,"trades_count":len(trades),"win_rate_pct":wins/len(trades)*100 if trades else 0,"max_drawdown_pct":maxdd,"fees_paid":float(body.capital)*.01251,"final_equity":equity,"trades":trades,"data_mode":DATA_MODE}
+    peak=curve[0]; maxdd=0.0
+    for value in curve:
+        peak=max(peak,value); maxdd=max(maxdd,(peak-value)/peak*100 if peak else 0.0)
+    completed=[trades[i] for i in range(1,len(trades),2)]
+    wins=sum(1 for trade in completed if trade["pnl_pct"]>0)
+    return {"equity_curve":curve,"total_return_pct":ret,"buy_hold_return_pct":(closes[-1]/closes[0]-1)*100,"trades_count":len(completed),"win_rate_pct":wins/len(completed)*100 if completed else 0,"max_drawdown_pct":maxdd,"fees_paid":fees_paid,"final_equity":equity,"trades":trades,"data_mode":DATA_MODE}
 
 @app.post("/api/scenario")
 def scenario(body: ScenarioInput):
