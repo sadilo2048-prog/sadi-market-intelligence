@@ -55,10 +55,10 @@ export default function Portfolio() {
           <Card testID="real-money-gate">
             <Row style={{ gap: spacing.sm }}>
               <Ionicons name={realMoneyReady ? "shield-checkmark" : "school-outline"} size={18} color={colors.brand} />
-              <Txt weight="bold">{realMoneyReady ? "آماده استفاده با پول واقعی (دستی)" : "ابتدا معامله آزمایشی"}</Txt>
+              <Txt weight="bold">{realMoneyReady ? "۱۰ معامله آزمایشی تکمیل شد" : "ابتدا معامله آزمایشی"}</Txt>
             </Row>
             <Txt style={{ color: colors.onSurfaceTertiary, fontSize: 12, marginTop: spacing.xs, lineHeight: 20 }}>
-              {realMoneyReady ? "شما حداقل ۱۰ معامله آزمایشی انجام داده‌اید. همچنان هر سفارش واقعی را خودتان در سامانه کارگزاری بررسی و ثبت کنید؛ سادی هرگز سفارش ارسال نمی‌کند." : `پیش از استفاده با پول واقعی، دست‌کم ۱۰ معامله آزمایشی انجام دهید. انجام‌شده: ${fmt(a.trades_count)} از ۱۰`}
+              {realMoneyReady ? "۱۰ معامله آزمایشی فقط یک معیار تمرینی است و به‌معنی آمادگی یا توصیه برای معامله واقعی نیست. سادی هیچ سفارش واقعی ارسال نمی‌کند." : `پیش از استفاده با پول واقعی، دست‌کم ۱۰ معامله آزمایشی انجام دهید. انجام‌شده: ${fmt(a.trades_count)} از ۱۰`}
             </Txt>
           </Card>
           <SectionTitle>دارایی‌ها</SectionTitle>
