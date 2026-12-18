@@ -32,7 +32,7 @@ export function Field({ label, value, onChange, testID, hint }: { label: string;
   );
 }
 const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.72)" },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.72)" },
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "88%", backgroundColor: colors.surfaceSecondary, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.lg, paddingBottom: spacing.xl },
   handle: { width: 42, height: 4, borderRadius: 2, backgroundColor: colors.muted, alignSelf: "center", marginBottom: spacing.md },
   input: { color: colors.onSurface, backgroundColor: colors.surfaceTertiary, borderColor: colors.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.md, fontFamily: font.regular, textAlign: "right" },
