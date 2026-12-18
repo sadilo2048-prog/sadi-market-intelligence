@@ -1,7 +1,7 @@
 // Design tokens (keys match the "color" block of /app/design_guidelines.json).
 // Sadi ships one premium dark theme (black + gold + glass).
 import { useMemo } from "react";
-import { Appearance, StyleSheet, useColorScheme } from "react-native";
+import { Appearance, useColorScheme } from "react-native";
 
 export type ColorScheme = "light" | "dark";
 const dark = {
@@ -24,10 +24,10 @@ export function useTheme(): { scheme: ColorScheme; colors: ThemeColors } {
   useColorScheme();
   return { scheme: "dark", colors: dark };
 }
-export function makeStyles<T extends StyleSheet.NamedStyles<T> | StyleSheet.NamedStyles<any>>(factory: (colors: ThemeColors) => T & StyleSheet.NamedStyles<any>): () => T {
+export function makeStyles<T extends Record<string, any>>(factory: (colors: ThemeColors) => T): () => T {
   return function useStyles(): T {
     const { colors } = useTheme();
-    return useMemo(() => StyleSheet.create(factory(colors)), [colors]);
+    return useMemo(() => factory(colors), [colors]);
   };
 }
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
