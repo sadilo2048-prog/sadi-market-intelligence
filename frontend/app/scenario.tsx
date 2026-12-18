@@ -50,7 +50,7 @@ export default function Scenario() {
             </Card>
             {r.positions.map((p: any) => <Row key={p.symbol} style={styles.row}><Txt weight="bold" style={{ flex: 1 }}>{p.symbol}</Txt><Change value={p.change_pct} /><Txt style={{ marginRight: spacing.md }}>{fmt(p.impact / 10)} ت</Txt></Row>)}
           </>}
-          <Txt style={{ color: colors.muted, fontSize: 11, marginTop: spacing.md }}>برآورد بر اساس بتای هر نماد و حساسیت ارزی صنعت است.</Txt>
+          <Txt style={{ color: colors.muted, fontSize: 11, marginTop: spacing.md }}>این برآورد با ضرایب فرضی حساسیت بخش‌ها ساخته شده و بتای تاریخی یا پیش‌بینی واقعی نیست.</Txt>
         </View>}
       </KeyboardAwareScrollView>
     </View>
