@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   backend:
@@ -53,5 +53,15 @@ jobs:
           node-version: "22"
       - run: corepack enable
       - run: yarn install --non-interactive
+      - name: Commit generated Yarn lockfile
+        if: github.event_name == 'push'
+        run: |
+          if [ -f yarn.lock ] && ! git diff --quiet -- yarn.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add yarn.lock
+            git commit -m "chore(frontend): add Yarn lockfile"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - run: npx tsc --noEmit
       - run: npx expo export --platform android --output-dir dist
