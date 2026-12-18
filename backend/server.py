@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from market import get_instrument, get_instruments
+try:\n    from .market import get_instrument, get_instruments\nexcept ImportError:\n    from market import get_instrument, get_instruments
 
 app = FastAPI(title="Sadi Market Intelligence API", version="0.2.0", description="Demo API. Market values are synthetic; no live exchange connection.")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
