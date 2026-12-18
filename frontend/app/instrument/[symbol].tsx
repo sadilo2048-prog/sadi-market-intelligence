@@ -53,7 +53,7 @@ export default function Instrument(){
  <Sheet visible={orderOpen} onClose={()=>setOrderOpen(false)} title="چک‌لیست سفارش دستی" testID="manual-order-sheet">
  <Txt style={{color:colors.warning,marginBottom:spacing.md}}>سادی هرگز سفارش واقعی ثبت نمی‌کند. سفارش را شخصاً در سامانه کارگزاری بررسی و ثبت کنید.</Txt>
  <KV k="نماد" v={symbol}/><KV k="ورود پیشنهادی" v={<Money rial={Number(plan.entry??0)} size={12}/>}/><KV k="حد ضرر" v={<Money rial={Number(plan.stop_loss??0)} size={12}/>}/><KV k="حد سود" v={<Money rial={Number(plan.take_profit_1??0)} size={12}/>}/>
- {["قیمت لحظه‌ای را در سامانه کارگزاری بررسی کنید.","حجم را با محاسبه‌گر ریسک تعیین کنید.","دلایل عدم معامله را مرور کنید.","در صورت تصمیم، سفارش محدود را دستی ثبت کنید."].map((x,i)=><Txt key={i} style={{marginTop:spacing.sm,fontSize:12}}>✓ {x}</Txt>)}
+ {["قیمت نمایش‌داده‌شده نمونه است؛ قیمت و شرایط واقعی را مستقیماً در سامانه کارگزاری بررسی کنید.","حجم را با محاسبه‌گر ریسک تعیین کنید.","دلایل عدم معامله را مرور کنید.","در صورت تصمیم، سفارش محدود را دستی ثبت کنید."].map((x,i)=><Txt key={i} style={{marginTop:spacing.sm,fontSize:12}}>✓ {x}</Txt>)}
  <Btn style={{marginTop:spacing.lg}} label="متوجه شدم" onPress={()=>setOrderOpen(false)}/>
  </Sheet>
  </View>;
