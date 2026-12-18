@@ -40,7 +40,7 @@ export default function Portfolio() {
       <Header title="پرتفوی" subtitle="معاملات آزمایشی، ریسک و اندازه موقعیت" />
       {acc.isLoading ? <Loading label="در حال بارگذاری پرتفوی..." /> : acc.isError ? <ErrorState onRetry={acc.refetch} /> : (
         <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: (usesNativeTabs ? insets.bottom : 0) + spacing.xl }}
-          refreshControl={<RefreshControl tintColor={colors.brand} refreshing={acc.isRefetching} onRefresh={acc.refetch} />}>
+          refreshControl={<RefreshControl tintColor={colors.brand} refreshing={acc.isRefetching} onRefresh={() => { void acc.refetch(); }} />}>
           <Card testID="portfolio-hero" style={{ borderColor: colors.glassBorder }}>
             <Row style={{ justifyContent: "space-between" }}>
               <Txt style={{ color: colors.muted, fontSize: 12 }}>ارزش کل حساب آزمایشی</Txt>
