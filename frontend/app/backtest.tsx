@@ -41,7 +41,7 @@ export default function Backtest() {
             <View style={{ flex: 1 }}><Field testID="backtest-capital-input" label="سرمایه (تومان)" value={capital} onChange={setCapital} /></View>
             <View style={{ flex: 1 }}><Field testID="backtest-slippage-input" label="لغزش قیمت (٪)" value={slip} onChange={setSlip} /></View>
           </Row>
-          <Txt style={{ color: colors.muted, fontSize: 11, marginBottom: spacing.md }}>کارمزد خرید و فروش بر اساس نوع دارایی (سهام: ۰٫۳۷۱٪ خرید، ۰٫۸۸٪ فروش) اعمال می‌شود.</Txt>
+          <Txt style={{ color: colors.muted, fontSize: 11, marginBottom: spacing.md }}>در این نسخه نمونه، کارمزد فرضی خرید ۰٫۳۷۱٪ و فروش ۰٫۸۸٪ به‌همراه لغزش قیمت محاسبه می‌شود؛ نرخ‌ها هنوز برای هر نوع دارایی جداگانه تنظیم نشده‌اند.</Txt>
           <Btn testID="run-backtest-button" label="اجرای بک‌تست" icon="play" loading={run.isPending} disabled={!capital} onPress={() => run.mutate()} />
           {r && <View testID="backtest-result">
             <SectionTitle>نتیجه</SectionTitle>
