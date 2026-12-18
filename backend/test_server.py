@@ -55,6 +55,11 @@ def test_bulk_alerts_are_created_together():
     assert {item["kind"] for item in response.json()["items"]} == {
         "entry", "stop_loss", "take_profit"
     }
+    invalid = client.post(
+        "/api/price-alerts/bulk",
+        json={"symbol": symbol, "entry": 100, "stop_loss": 110, "take_profit": 120},
+    )
+    assert invalid.status_code == 400
 
 
 def test_report_generation_and_read_all():
@@ -82,3 +87,4 @@ def test_backtest_and_risk_validation():
         json={"risk_pct": 1, "entry": 100, "stop": 95},
     )
     assert sizing.status_code == 200
+    assert sizing.json()["position_value"] <= client.get("/api/paper/account").json()["cash"]
