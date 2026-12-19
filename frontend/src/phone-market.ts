@@ -81,12 +81,11 @@ export async function enrichWithPhoneQuotes(rows: any[]) {
     const batch = rows.slice(index, index + 2);
     const results = await Promise.all(batch.map(async (row) => {
       try { return { ...row, ...(await getPhoneQuote(row.symbol, row)) }; }
-      catch (error) {
-        return { ...row, data_mode: "sample",
-          phone_source_error: error instanceof Error ? error.message : "اتصال مستقیم ناموفق بود." };
+      catch {
+        return null;
       }
     }));
-    output.push(...results);
+    output.push(...results.filter(Boolean));
   }
   return output;
 }
