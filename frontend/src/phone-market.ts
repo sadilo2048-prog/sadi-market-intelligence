@@ -10,6 +10,8 @@ type QuotePayload = {
   };
 };
 
+const quoteCache = new Map<string, { savedAt: number; value: any }>();
+
 function normalizeSymbol(value: string) {
   return value.replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\s+/g, "").trim();
 }
@@ -36,6 +38,8 @@ async function tsetmcJson<T>(path: string): Promise<T> {
 
 /** Called inside Android: uses the phone's active network and public IP, not Render. */
 export async function getPhoneQuote(symbol: string, fallback: any = {}) {
+  const cached = quoteCache.get(normalizeSymbol(symbol));
+  if (cached && Date.now() - cached.savedAt < 25000) return { ...cached.value, type: fallback.type || cached.value.type };
   const search = await tsetmcJson<{ instrumentSearch?: SearchItem[] }>(
     `Instrument/GetInstrumentSearch/${encodeURIComponent(symbol)}`,
   );
@@ -59,13 +63,15 @@ export async function getPhoneQuote(symbol: string, fallback: any = {}) {
     ? Number(quote.priceChangePercent)
     : Number.isFinite(previous) && previous > 0 ? ((price - previous) / previous) * 100 : 0;
 
-  return {
+  const result = {
     symbol, name: exact.lVal30 || fallback.name || symbol, type: fallback.type || "stock",
     price, change_pct: changePct, data_mode: "phone_live_quote", source: "TSETMC",
     received_at: new Date().toISOString(), market_state: quote.instrumentState?.cEtavalTitle || "نامشخص",
     volume: Number(quote.qTotTran5J ?? 0), trade_count: Number(quote.zTotTran ?? 0),
     traded_value: Number(quote.qTotCap ?? 0), day_change: Number(quote.priceChange ?? 0),
   };
+  quoteCache.set(normalizeSymbol(symbol), { savedAt: Date.now(), value: result });
+  return result;
 }
 
 /** Two symbols at a time to keep requests gentle on the exchange. */
@@ -83,4 +89,59 @@ export async function enrichWithPhoneQuotes(rows: any[]) {
     output.push(...results);
   }
   return output;
+}
+
+
+/** Market overview and movers are also fetched directly from the phone. */
+export async function getPhoneMarketOverview() {
+  const overviewPayload = await tsetmcJson<any>("MarketData/GetMarketOverview/0");
+  const overview = overviewPayload.marketOverview ?? overviewPayload;
+  if (!overview || typeof overview !== "object") throw new Error("پاسخ شاخص بازار معتبر نیست.");
+
+  let rows: any[] = [];
+  try {
+    const mapPayload = await tsetmcJson<any>(
+      "ClosingPrice/GetMarketMap?market=0&size=1920&sector=0&typeSelected=0&hEven=0",
+    );
+    const candidate = Array.isArray(mapPayload)
+      ? mapPayload
+      : mapPayload.marketMap ?? mapPayload.marketmap ?? mapPayload.marketWatch ?? [];
+    if (Array.isArray(candidate)) rows = candidate;
+  } catch {
+    // The index endpoint can still provide a valid overview if the map is unavailable.
+  }
+
+  const movers = rows.map((row) => ({
+    symbol: row.lVal18AFC ?? row.symbol ?? "",
+    name: row.lVal30 ?? row.name ?? "",
+    type: "stock",
+    price: Number(row.pDrCotVal ?? row.pClosing ?? 0),
+    change_pct: Number(row.percent ?? row.priceChangePercent ?? 0),
+    data_mode: "phone_live_quote",
+    source: "TSETMC",
+  })).filter((row) => row.symbol && Number.isFinite(row.price) && row.price > 0);
+
+  const positive = movers.filter((row) => row.change_pct > 0).length;
+  const negative = movers.filter((row) => row.change_pct < 0).length;
+  const indexValue = Number(overview.indexLastValue ?? overview.tedpix ?? 0);
+  const indexChange = Number(overview.indexChange ?? 0);
+  const indexChangePct = indexValue > indexChange && indexValue > 0
+    ? (indexChange / (indexValue - indexChange)) * 100
+    : Number(overview.indexChangePercent ?? 0);
+
+  return {
+    data_mode: "phone_live_market",
+    source: "TSETMC",
+    received_at: new Date().toISOString(),
+    index: { value: indexValue, change_pct: indexChangePct },
+    market_status: overview.marketState ?? overview.marketStatus ?? "نامشخص",
+    breadth: { positive, negative },
+    real_money_flow: 0,
+    total_value_traded: Number(overview.marketValue ?? overview.totalValueTraded ?? 0),
+    monitor: {
+      top_gainers: [...movers].sort((a, b) => b.change_pct - a.change_pct).slice(0, 5),
+      top_losers: [...movers].sort((a, b) => a.change_pct - b.change_pct).slice(0, 5),
+    },
+    map_count: movers.length,
+  };
 }
