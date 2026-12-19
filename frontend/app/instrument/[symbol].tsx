@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { api } from "@/src/api";
+import { getPhoneQuote } from "@/src/phone-market";
 import { fmt, jalali, SIGNAL_LABEL, TYPE_LABEL } from "@/src/format";
 import { Field, Sheet } from "@/src/sheet";
 import { colors, spacing } from "@/src/theme";
@@ -16,7 +17,15 @@ export default function Instrument(){
  const {symbol:raw}=useLocalSearchParams<{symbol:string}>(); const symbol=decodeURIComponent(raw??"");
  const qc=useQueryClient(),router=useRouter(),toast=useToast();
  const [tab,setTab]=useState("tech"),[tradeOpen,setTradeOpen]=useState(false),[orderOpen,setOrderOpen]=useState(false),[side,setSide]=useState<"buy"|"sell">("buy"),[qty,setQty]=useState("");
- const q=useQuery({queryKey:["inst",symbol],queryFn:()=>api<any>(`/instruments/${encodeURIComponent(symbol)}`)});
+ const q=useQuery({queryKey:["inst",symbol],queryFn:async()=>{
+  const base=await api<any>(`/instruments/${encodeURIComponent(symbol)}`);
+  try{
+   const live=await getPhoneQuote(symbol,base.quote);
+   return {...base,quote:{...base.quote,...live},analysis:{...base.analysis,data_check:{status:"partial",note:"قیمت و تغییر روز از TSETMC مستقیماً با اینترنت گوشی دریافت شده‌اند. تاریخچه، شاخص‌ها، تحلیل بنیادی و سیگنال‌ها هنوز داده نمونه‌اند و نباید مبنای معامله قرار گیرند.",sources:[{name:"TSETMC · اینترنت گوشی",price:live.price}]}}};
+  }catch(error){
+   return {...base,analysis:{...base.analysis,data_check:{status:"sample",note:`اتصال مستقیم گوشی به TSETMC ناموفق بود؛ قیمت نمایش‌داده‌شده نمونه است. ${error instanceof Error?error.message:""}`,sources:[]}}};
+  }
+ }});
  const watch=useQuery({queryKey:["watchlist"],queryFn:()=>api<any[]>("/watchlist")});
  const isWatched=(watch.data??[]).some((w:any)=>w.symbol===symbol);
  const ai=useMutation({mutationFn:()=>api(`/instruments/${encodeURIComponent(symbol)}/ai`,{method:"POST"}),onSuccess:()=>qc.invalidateQueries({queryKey:["inst",symbol]}),onError:(e:any)=>toast(e.message,"error")});
@@ -32,7 +41,7 @@ export default function Instrument(){
  <Header title={symbol} subtitle={`${quote.name??""} · ${TYPE_LABEL[quote.type]??""}`} back right={<Pressable onPress={()=>toggleWatch.mutate()}><Txt style={{color:colors.brand,fontSize:18}}>{isWatched?"★":"☆"}</Txt></Pressable>}/>
  <ScrollView contentContainerStyle={{padding:spacing.lg,paddingBottom:spacing.xl}}>
  <SampleNotice/>
- <Row style={{justifyContent:"space-between",alignItems:"flex-start"}}><Money rial={Number(quote.price??0)} size={25}/><View style={{alignItems:"flex-start",gap:spacing.xs}}><Change value={Number(quote.change_pct??0)}/><DataBadge status={an.data_check?.status??"sample"}/></View></Row>
+ <Row style={{justifyContent:"space-between",alignItems:"flex-start"}}><View><Money rial={Number(quote.price??0)} size={25}/>{quote.data_mode==="phone_live_quote"?<Txt style={{fontSize:10,color:colors.successText}}>قیمت مستقیم TSETMC · اینترنت گوشی</Txt>:null}</View><View style={{alignItems:"flex-start",gap:spacing.xs}}><Change value={Number(quote.change_pct??0)}/><DataBadge status={an.data_check?.status??"sample"}/></View></Row>
  <Card><LineChart data={(d.history??[]).map((h:any)=>Number(h.close))}/><Txt style={{fontSize:10,color:colors.muted}}>{d.history?.length?jalali(d.history[d.history.length-1].date):"تاریخچه موجود نیست"}</Txt></Card>
  <Card><Txt weight="bold">اعتبارسنجی داده</Txt><Txt style={{fontSize:12,color:colors.muted,marginVertical:spacing.sm}}>{an.data_check?.note??"وضعیت داده نامشخص است."}</Txt>{(an.data_check?.sources??[]).map((x:any,i:number)=><KV key={i} k={x.name??"منبع"} v={x.price?fmt(x.price/10)+" تومان":"—"}/>)}</Card>
  <SectionTitle>امتیاز و سیگنال</SectionTitle><Card><Row style={{justifyContent:"space-between"}}><Txt weight="bold" style={{fontSize:22,color:colors.brand}}>{fmt(an.scores?.total??0)} از ۱۰۰</Txt><Badge label={SIGNAL_LABEL[an.signal]??"نامشخص"} tone={an.signal==="buy_watch"?"success":an.signal==="avoid"?"error":"muted"}/></Row>{Object.entries({technical:"تکنیکال",fundamental:"بنیادی",liquidity:"نقدشوندگی",news:"اخبار",market:"بازار"}).map(([k,l])=><KV key={k} k={l} v={fmt(an.scores?.[k]??0)}/>)}</Card>
