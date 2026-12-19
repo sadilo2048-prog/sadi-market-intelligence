@@ -4,9 +4,9 @@ import sys
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from server import app
+import server
 
-client = TestClient(app)
+client = TestClient(server.app)
 
 
 def test_health_and_market_are_explicitly_sample():
@@ -88,3 +88,16 @@ def test_backtest_and_risk_validation():
     )
     assert sizing.status_code == 200
     assert sizing.json()["position_value"] <= client.get("/api/paper/account").json()["cash"]
+
+
+
+def test_source_status_reports_connectivity_without_claiming_live_data(monkeypatch):
+    expected = {
+        "data_mode": "sample",
+        "warning": "اتصال شبکه به‌تنهایی اعتبار داده را ثابت نمی‌کند.",
+        "sources": [{"source": "TSETMC", "ok": False, "http_status": 403}],
+    }
+    monkeypatch.setattr(server, "probe_sources", lambda: expected)
+    response = client.get("/api/sources/status")
+    assert response.status_code == 200
+    assert response.json() == expected
