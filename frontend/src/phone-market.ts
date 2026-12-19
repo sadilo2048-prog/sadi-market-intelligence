@@ -136,8 +136,8 @@ export async function getPhoneMarketOverview() {
     index: { value: indexValue, change_pct: indexChangePct },
     market_status: overview.marketState ?? overview.marketStatus ?? "نامشخص",
     breadth: { positive, negative },
-    real_money_flow: 0,
-    total_value_traded: Number(overview.marketValue ?? overview.totalValueTraded ?? 0),
+    real_money_flow: null,
+    total_value_traded: null,
     monitor: {
       top_gainers: [...movers].sort((a, b) => b.change_pct - a.change_pct).slice(0, 5),
       top_losers: [...movers].sort((a, b) => a.change_pct - b.change_pct).slice(0, 5),
