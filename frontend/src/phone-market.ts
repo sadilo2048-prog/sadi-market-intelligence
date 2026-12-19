@@ -91,6 +91,39 @@ export async function enrichWithPhoneQuotes(rows: any[]) {
   return output;
 }
 
+async function getPhoneMarketMapRows() {
+  const payload = await tsetmcJson<any>(
+    "ClosingPrice/GetMarketMap?market=0&size=1920&sector=0&typeSelected=0&hEven=0",
+  );
+  const candidate = Array.isArray(payload)
+    ? payload
+    : payload.marketMap ?? payload.marketmap ?? payload.marketWatch ?? [];
+  if (!Array.isArray(candidate)) throw new Error("ساختار نقشه بازار TSETMC معتبر نیست.");
+
+  const rows = candidate.map((row: any) => ({
+    symbol: row.lVal18AFC ?? row.symbol ?? "",
+    name: row.lVal30 ?? row.name ?? "",
+    type: "other",
+    price: Number(row.pDrCotVal ?? row.pClosing ?? 0),
+    change_pct: Number(row.priceChangePercent ?? 0),
+    volume: Number(row.qTotTran5J ?? 0),
+    trade_count: Number(row.zTotTran ?? 0),
+    traded_value: Number(row.qTotCap ?? 0),
+    source: "TSETMC",
+    data_mode: "phone_live_quote",
+    received_at: new Date().toISOString(),
+  })).filter((row: any) =>
+    row.symbol && Number.isFinite(row.price) && row.price > 0 && Number.isFinite(row.change_pct),
+  );
+
+  if (rows.length === 0) throw new Error("نقشه بازار TSETMC خالی است؛ داده زنده قابل تأیید نیست.");
+  return rows;
+}
+
+/** Full market list from the phone's direct TSETMC connection; never substitutes fixtures. */
+export async function getPhoneMarketInstruments() {
+  return getPhoneMarketMapRows();
+}
 
 /** Market overview and movers are also fetched directly from the phone. */
 export async function getPhoneMarketOverview() {
@@ -98,39 +131,26 @@ export async function getPhoneMarketOverview() {
   const overview = overviewPayload.marketOverview ?? overviewPayload;
   if (!overview || typeof overview !== "object") throw new Error("پاسخ شاخص بازار معتبر نیست.");
 
-  let rows: any[] = [];
+  let movers: any[] = [];
   try {
-    const mapPayload = await tsetmcJson<any>(
-      "ClosingPrice/GetMarketMap?market=0&size=1920&sector=0&typeSelected=0&hEven=0",
-    );
-    const candidate = Array.isArray(mapPayload)
-      ? mapPayload
-      : mapPayload.marketMap ?? mapPayload.marketmap ?? mapPayload.marketWatch ?? [];
-    if (Array.isArray(candidate)) rows = candidate;
+    movers = await getPhoneMarketMapRows();
   } catch {
-    // The index endpoint can still provide a valid overview if the map is unavailable.
+    // The index endpoint can still provide a valid partial overview.
   }
-
-  const movers = rows.map((row) => ({
-    symbol: row.lVal18AFC ?? row.symbol ?? "",
-    name: row.lVal30 ?? row.name ?? "",
-    type: "stock",
-    price: Number(row.pDrCotVal ?? row.pClosing ?? 0),
-    change_pct: Number(row.percent ?? row.priceChangePercent ?? 0),
-    data_mode: "phone_live_quote",
-    source: "TSETMC",
-  })).filter((row) => row.symbol && Number.isFinite(row.price) && row.price > 0);
 
   const positive = movers.filter((row) => row.change_pct > 0).length;
   const negative = movers.filter((row) => row.change_pct < 0).length;
   const indexValue = Number(overview.indexLastValue ?? overview.tedpix ?? 0);
   const indexChange = Number(overview.indexChange ?? 0);
+  if (!Number.isFinite(indexValue) || indexValue <= 0) {
+    throw new Error("مقدار شاخص کل از پاسخ TSETMC معتبر نیست.");
+  }
   const indexChangePct = indexValue > indexChange && indexValue > 0
     ? (indexChange / (indexValue - indexChange)) * 100
     : Number(overview.indexChangePercent ?? 0);
 
   return {
-    data_mode: "phone_live_market",
+    data_mode: movers.length > 0 ? "phone_live_market" : "phone_live_market_partial",
     source: "TSETMC",
     received_at: new Date().toISOString(),
     index: { value: indexValue, change_pct: indexChangePct },
