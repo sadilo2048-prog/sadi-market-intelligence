@@ -80,15 +80,14 @@ def test_sample_report_generation_is_disabled_and_alerts_still_work():
     assert client.get("/api/alerts").status_code == 200
 
 
-def test_backtest_and_risk_validation():
+def test_sample_backtest_endpoint_is_disabled_and_risk_validation_remains():
     symbol = client.get("/api/instruments").json()[0]["symbol"]
     result = client.post(
         "/api/backtest",
         json={"symbol": symbol, "strategy": "rsi_reversion", "capital": 1_000_000, "slippage_pct": 0.2},
     )
-    assert result.status_code == 200
-    assert result.json()["data_mode"] == "sample"
-    assert result.json()["final_equity"] > 0
+    assert result.status_code == 503
+    assert "تاریخچه نمونه" in result.json()["detail"]
 
     sizing = client.post(
         "/api/risk/size",
@@ -96,7 +95,6 @@ def test_backtest_and_risk_validation():
     )
     assert sizing.status_code == 200
     assert sizing.json()["position_value"] <= client.get("/api/paper/account").json()["cash"]
-
 
 
 def test_source_status_reports_connectivity_without_claiming_live_data(monkeypatch):
