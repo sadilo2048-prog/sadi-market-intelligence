@@ -55,7 +55,7 @@ export default function Instrument(){
  <ScrollView contentContainerStyle={{padding:spacing.lg,paddingBottom:spacing.xl}}>
  <SampleNotice/>
  <Row style={{justifyContent:"space-between",alignItems:"flex-start"}}><View><Money rial={Number(quote.price??0)} size={25}/>{quote.data_mode==="phone_live_quote"?<Txt style={{fontSize:10,color:colors.successText}}>قیمت مستقیم TSETMC · اینترنت گوشی</Txt>:null}</View><View style={{alignItems:"flex-start",gap:spacing.xs}}><Change value={Number(quote.change_pct??0)}/><DataBadge status={an.data_check?.status??"sample"}/></View></Row>
- <Card><LineChart data={(d.history??[]).map((h:any)=>Number(h.close))}/><Txt style={{fontSize:10,color:colors.muted}}>{d.history?.length?jalali(d.history[d.history.length-1].date):"تاریخچه موجود نیست"}</Txt></Card>
+ {!d.live_only?<Card><LineChart data={(d.history??[]).map((h:any)=>Number(h.close))}/><Txt style={{fontSize:10,color:colors.muted}}>{d.history?.length?jalali(d.history[d.history.length-1].date):"تاریخچه موجود نیست"}</Txt></Card>:null}
  <Card><Txt weight="bold">اعتبارسنجی داده</Txt><Txt style={{fontSize:12,color:colors.muted,marginVertical:spacing.sm}}>{an.data_check?.note??"وضعیت داده نامشخص است."}</Txt>{(an.data_check?.sources??[]).map((x:any,i:number)=><KV key={i} k={x.name??"منبع"} v={x.price?fmt(x.price/10)+" تومان":"—"}/>)}</Card>
  {d.live_only ? (
  <Card><Txt weight="bold">نمایش محدود · داده مستقیم TSETMC</Txt><Txt style={{fontSize:12,color:colors.muted,marginTop:spacing.sm}}>قیمت و تغییر روز این نماد از اینترنت گوشی دریافت شده‌اند. چون اطلاعات تکمیلی این نماد در سرویس تحلیلی موجود نیست، امتیاز، سیگنال، تاریخچه و پیشنهاد ورود یا خروج نمایش داده نمی‌شوند.</Txt></Card>
