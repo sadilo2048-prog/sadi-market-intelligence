@@ -3,22 +3,25 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@/src/api";
+import { enrichWithPhoneQuotes } from "@/src/phone-market";
 import { fmt, TYPE_LABEL } from "@/src/format";
 import { colors, spacing } from "@/src/theme";
-import { Card, Change, Chips, Empty, ErrorState, Header, Loading, Money, Row, SampleNotice, Txt } from "@/src/ui";
+import { Badge, Card, Change, Chips, Empty, ErrorState, Header, Loading, Money, Row, SampleNotice, Txt } from "@/src/ui";
 
 const FILTERS=[{key:"all",label:"همه"},{key:"watchlist",label:"دیدبان"},{key:"stock",label:"سهام"},{key:"fund",label:"صندوق"},{key:"bond",label:"اوراق"},{key:"option",label:"اختیار"}];
 export default function Markets(){
  const router=useRouter(); const [filter,setFilter]=useState("all");
- const q=useQuery({queryKey:["instruments"],queryFn:()=>api<any[]>("/instruments")});
+ const q=useQuery({queryKey:["instruments"],queryFn:async()=>enrichWithPhoneQuotes(await api<any[]>("/instruments")),refetchInterval:60000});
  const watch=useQuery({queryKey:["watchlist"],queryFn:()=>api<any[]>("/watchlist")});
- if(q.isLoading)return <View style={s.root}><Header title="بازار"/><Loading/></View>;
+ if(q.isLoading)return <View style={s.root}><Header title="بازار"/><Loading label="دریافت فهرست و قیمت‌ها از اینترنت گوشی..."/></View>;
  if(q.isError)return <View style={s.root}><Header title="بازار"/><ErrorState onRetry={q.refetch}/></View>;
  const watched=new Set((watch.data??[]).map((x:any)=>x.symbol));
  const items=(q.data??[]).filter((x:any)=>filter==="all"||(filter==="watchlist"?watched.has(x.symbol):x.type===filter));
- return <View style={s.root}><Header title="بازار" subtitle="سهام، صندوق، اوراق و اختیار"/><ScrollView contentContainerStyle={{padding:spacing.lg,paddingBottom:spacing.xl}}>
- <SampleNotice/><Chips items={FILTERS} value={filter} onChange={setFilter} testPrefix="market-filter"/>
- {items.length===0?<Empty text={filter==="watchlist"?"هنوز نمادی به دیدبان اضافه نشده است":"نمادی برای نمایش وجود ندارد"}/>:items.map((x:any)=><Pressable key={x.symbol} onPress={()=>router.push(`/instrument/${encodeURIComponent(x.symbol)}`)}><Card><Row style={{justifyContent:"space-between"}}><View style={{flex:1}}><Txt weight="bold">{x.symbol} · {x.name}</Txt><Txt style={{color:colors.muted,fontSize:11}}>{TYPE_LABEL[x.type]??x.type}</Txt></View><View style={{alignItems:"flex-end"}}><Change value={Number(x.change_pct??0)}/><Money rial={Number(x.price??0)} size={13}/></View></Row></Card></Pressable>)}
+ const liveCount=items.filter((x:any)=>x.data_mode==="phone_live_quote").length;
+ return <View style={s.root}><Header title="بازار" subtitle="درخواست قیمت از اینترنت همین گوشی"/><ScrollView contentContainerStyle={{padding:spacing.lg,paddingBottom:spacing.xl}}>
+ <SampleNotice/><Card><Row style={{justifyContent:"space-between"}}><Txt>قیمت زنده دریافت‌شده از گوشی</Txt><Badge label={`${liveCount} از ${items.length} نماد`} tone={liveCount===items.length&&items.length>0?"success":"warning"}/></Row><Txt style={{fontSize:11,color:colors.muted,marginTop:spacing.xs}}>قیمت‌ها مستقیماً از TSETMC درخواست می‌شوند؛ تحلیل و تاریخچه هنوز جداگانه اعتبارسنجی نشده‌اند.</Txt></Card>
+ <Chips items={FILTERS} value={filter} onChange={setFilter} testPrefix="market-filter"/>
+ {items.length===0?<Empty text={filter==="watchlist"?"هنوز نمادی به دیدبان اضافه نشده است":"نمادی برای نمایش وجود ندارد"}/>:items.map((x:any)=><Pressable key={x.symbol} onPress={()=>router.push(`/instrument/${encodeURIComponent(x.symbol)}`)}><Card><Row style={{justifyContent:"space-between"}}><View style={{flex:1}}><Txt weight="bold">{x.symbol} · {x.name}</Txt><Txt style={{color:colors.muted,fontSize:11}}>{TYPE_LABEL[x.type]??x.type}</Txt><Badge label={x.data_mode==="phone_live_quote"?"TSETMC · اینترنت گوشی":"داده نمونه"} tone={x.data_mode==="phone_live_quote"?"success":"warning"}/></View><View style={{alignItems:"flex-end"}}><Change value={Number(x.change_pct??0)}/><Money rial={Number(x.price??0)} size={13}/></View></Row></Card></Pressable>)}
  </ScrollView></View>;
 }
 const s=StyleSheet.create({root:{flex:1,backgroundColor:colors.surface}});
