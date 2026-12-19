@@ -38,7 +38,29 @@ export default function Portfolio() {
   return (
     <View style={styles.root}>
       <Header title="پرتفوی" subtitle="معاملات آزمایشی، ریسک و اندازه موقعیت" />
-      {acc.isLoading ? <Loading label="در حال بارگذاری پرتفوی..." /> : acc.isError ? <ErrorState onRetry={acc.refetch} /> : (
+      {!a ? (
+        <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: (usesNativeTabs ? insets.bottom : 0) + spacing.xl }}
+          refreshControl={<RefreshControl tintColor={colors.brand} refreshing={acc.isRefetching} onRefresh={() => { void acc.refetch(); }} />}>
+          <Card testID="portfolio-unavailable-state">
+            <Txt weight="bold">پرتفوی آزمایشی</Txt>
+            <Txt style={{ color: colors.warning, marginTop: spacing.sm }}>اتصال به حساب آزمایشی برقرار نیست</Txt>
+            <Txt style={{ color: colors.onSurfaceTertiary, fontSize: 12, marginTop: spacing.xs, lineHeight: 21 }}>
+              {acc.isLoading ? "در حال بررسی سرویس حساب آزمایشی..." : "اطلاعات حساب فعلاً دریافت نشد. برای جلوگیری از نمایش موجودی ساختگی، عدد یا دارایی جایگزین نشان داده نمی‌شود."}
+            </Txt>
+            <Btn label="تلاش دوباره" icon="refresh-outline" variant="ghost" loading={acc.isFetching} onPress={() => acc.refetch()} />
+          </Card>
+          <SectionTitle>ابزارهای پرتفوی</SectionTitle>
+          <Row style={{ gap: spacing.md }}>
+            <Btn style={{ flex: 1 }} variant="ghost" icon="git-branch-outline" label="تحلیل سناریو" onPress={() => router.push("/scenario")} />
+            <Btn style={{ flex: 1 }} variant="ghost" icon="time-outline" label="بک‌تست" onPress={() => router.push("/backtest")} />
+          </Row>
+          <Card>
+            <Txt weight="bold">محاسبه اندازه موقعیت</Txt>
+            <Txt style={{ color: colors.muted, fontSize: 12, marginTop: spacing.xs, lineHeight: 20 }}>برای محاسبه، سرویس پرتفوی آزمایشی باید در دسترس باشد. این ابزار هیچ سفارش واقعی ثبت نمی‌کند.</Txt>
+          </Card>
+          <Btn label="بازگشت به بازار" icon="trending-up-outline" onPress={() => router.push("/(tabs)/markets")} />
+        </ScrollView>
+      ) : (
         <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: (usesNativeTabs ? insets.bottom : 0) + spacing.xl }}
           refreshControl={<RefreshControl tintColor={colors.brand} refreshing={acc.isRefetching} onRefresh={() => { void acc.refetch(); }} />}>
           <Card testID="portfolio-hero" style={{ borderColor: colors.glassBorder }}>
