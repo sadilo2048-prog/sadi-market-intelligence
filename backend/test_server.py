@@ -36,6 +36,15 @@ def test_instrument_and_watchlist_flow():
     assert removed.status_code == 200
 
 
+
+def test_watchlist_accepts_direct_live_symbols_without_demo_fixture():
+    symbol = "نمادآزمایشی"
+    response = client.post("/api/watchlist", json={"symbol": symbol})
+    assert response.status_code == 200
+    assert any(row["symbol"] == symbol for row in client.get("/api/watchlist").json())
+    assert client.delete(f"/api/watchlist/{symbol}").status_code == 200
+
+
 def test_paper_trade_and_reset():
     client.post("/api/paper/reset")
     symbol = client.get("/api/instruments").json()[0]["symbol"]
