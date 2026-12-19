@@ -8,7 +8,7 @@ import { Badge, Btn, Card, Change, Header, KV, Loading, Money, Row, SectionTitle
 
 export default function Dashboard(){
  const router=useRouter();
- const q=useQuery({queryKey:["market-overview"],queryFn:()=>getPhoneMarketOverview(),refetchInterval:60000});
+ const q=useQuery<any>({queryKey:["market-overview"],queryFn:()=>getPhoneMarketOverview(),refetchInterval:60000});
  if(q.isLoading)return <View style={s.root}><Header title="سادی مارکت اینتلیجنس"/><Loading label="در حال دریافت اطلاعات بازار..."/></View>;
  if(q.isError)return <View style={s.root}><Header title="سادی مارکت اینتلیجنس"/><Card><Txt weight="bold">داده زنده بازار در دسترس نیست</Txt><Txt style={{color:colors.muted,fontSize:12,marginVertical:spacing.sm}}>برای جلوگیری از نمایش اطلاعات ساختگی، داشبورد در زمان قطع اتصال به داده نمونه برنمی‌گردد.</Txt><Btn label="تلاش دوباره" onPress={()=>q.refetch()} variant="ghost"/></Card></View>;
  const d=q.data||{}, monitor=d.monitor??{};
