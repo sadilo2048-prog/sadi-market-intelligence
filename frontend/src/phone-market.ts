@@ -123,7 +123,7 @@ export async function getPhoneQuote(symbol: string, fallback: any = {}) {
   if (!Number.isFinite(price) || price <= 0) throw new Error("قیمت معتبر از TSETMC دریافت نشد.");
   const changePct = quote.priceChangePercent != null && Number.isFinite(Number(quote.priceChangePercent))
     ? Number(quote.priceChangePercent)
-    : Number.isFinite(previous) && previous > 0 ? ((price - previous) / previous) * 100 : 0;
+    : Number.isFinite(previous) && previous > 0 ? ((price - previous) / previous) * 100 : null;
 
   const result = {
     symbol, name: exact.lVal30 || fallback.name || symbol, type: fallback.type || "stock",
@@ -218,7 +218,7 @@ export async function getPhoneInstrumentData(symbol: string) {
     symbol, name: exact.lVal30 || symbol, type: inferInstrumentType(exact), price,
     change_pct: rawQuote.priceChangePercent != null && Number.isFinite(Number(rawQuote.priceChangePercent))
       ? Number(rawQuote.priceChangePercent)
-      : previous > 0 ? ((price - previous) / previous) * 100 : 0,
+      : previous > 0 ? ((price - previous) / previous) * 100 : null,
     data_mode: "phone_live_quote", source: "TSETMC",
     received_at: new Date().toISOString(), source_date: dateFromTsetmc(rawQuote.dEven),
     market_state: rawQuote.instrumentState?.cEtavalTitle || "نامشخص",
