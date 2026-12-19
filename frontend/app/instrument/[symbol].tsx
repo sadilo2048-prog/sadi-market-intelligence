@@ -18,26 +18,15 @@ export default function Instrument(){
  const qc=useQueryClient(),router=useRouter(),toast=useToast();
  const [tab,setTab]=useState("tech"),[tradeOpen,setTradeOpen]=useState(false),[orderOpen,setOrderOpen]=useState(false),[side,setSide]=useState<"buy"|"sell">("buy"),[qty,setQty]=useState("");
  const q=useQuery({queryKey:["inst",symbol],queryFn:async()=>{
-  let base:any;
-  try{
-   base=await api<any>(`/instruments/${encodeURIComponent(symbol)}`);
-  }catch{
-   const live=await getPhoneQuote(symbol,{symbol,name:symbol,type:"other"});
-   return {
-    quote:live,history:[],fees:{buy:0.00371,sell:0.0088},live_only:true,
-    analysis:{
-     data_check:{status:"partial",note:"این نماد مستقیماً از TSETMC و اینترنت گوشی دریافت شده است؛ تاریخچه، اطلاعات بنیادی، اخبار و تحلیل این نماد هنوز در دسترس نیستند.",sources:[{name:"TSETMC · اینترنت گوشی",price:live.price}]},
-     scores:null,signal:"neutral",plan:{},reasons_not_to_trade:["برای این نماد هنوز داده کافی برای تحلیل معتبر وجود ندارد."]
-    },
-    technical:{},fundamental:{},liquidity:{},news:[],codal:[],ai:null
-   };
-  }
-  try{
-   const live=await getPhoneQuote(symbol,base.quote);
-   return {...base,quote:{...base.quote,...live},analysis:{...base.analysis,data_check:{status:"partial",note:"قیمت و تغییر روز از TSETMC مستقیماً با اینترنت گوشی دریافت شده‌اند. تاریخچه، شاخص‌ها، تحلیل بنیادی و سیگنال‌ها هنوز داده نمونه‌اند و نباید مبنای معامله قرار گیرند.",sources:[{name:"TSETMC · اینترنت گوشی",price:live.price}]}}};
-  }catch(error){
-   return {...base,analysis:{...base.analysis,data_check:{status:"sample",note:`اتصال مستقیم گوشی به TSETMC ناموفق بود؛ قیمت نمایش‌داده‌شده نمونه است. ${error instanceof Error?error.message:""}`,sources:[]}}};
-  }
+  const live=await getPhoneQuote(symbol,{symbol,name:symbol,type:"other"});
+  return {
+   quote:live,history:[],fees:{buy:0.00371,sell:0.0088},live_only:true,
+   analysis:{
+    data_check:{status:"partial",note:"فقط قیمت جاری مستقیماً از TSETMC دریافت شده است. تاریخچه، شاخص‌های تکنیکال، اطلاعات بنیادی، اخبار، کدال و سیگنال معتبر هنوز در دسترس نیستند.",sources:[{name:"TSETMC · اینترنت گوشی",price:live.price}]},
+    scores:null,signal:"neutral",plan:{},reasons_not_to_trade:["برای این نماد هنوز داده کافی و تأییدشده برای تحلیل معاملاتی وجود ندارد."]
+   },
+   technical:{},fundamental:{},liquidity:{},news:[],codal:[],ai:null
+  };
  }});
  const watch=useQuery({queryKey:["watchlist"],queryFn:()=>api<any[]>("/watchlist")});
  const isWatched=(watch.data??[]).some((w:any)=>w.symbol===symbol);
