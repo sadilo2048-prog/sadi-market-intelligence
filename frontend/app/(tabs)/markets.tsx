@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { api } from "@/src/api";
 import { getPhoneMarketInstruments } from "@/src/phone-market";
+import { getWatchlist } from "@/src/watchlist";
 import { fmt, TYPE_LABEL } from "@/src/format";
 import { colors, spacing } from "@/src/theme";
 import { Badge, Btn, Card, Change, Chips, Empty, Header, Loading, Money, Row, Txt } from "@/src/ui";
@@ -12,7 +12,7 @@ const FILTERS=[{key:"all",label:"همه"},{key:"watchlist",label:"دیدبان"}
 export default function Markets(){
  const router=useRouter(); const [filter,setFilter]=useState("all");
  const q=useQuery<any[]>({queryKey:["instruments"],queryFn:()=>getPhoneMarketInstruments(),refetchInterval:60000});
- const watch=useQuery({queryKey:["watchlist"],queryFn:()=>api<any[]>("/watchlist")});
+ const watch=useQuery({queryKey:["watchlist"],queryFn:()=>getWatchlist()});
  const watched=new Set((watch.data??[]).map((x:any)=>x.symbol));
  const items=(q.data??[]).filter((x:any)=>filter==="all"||(filter==="watchlist"?watched.has(x.symbol):x.type===filter));
  const liveCount=items.filter((x:any)=>x.data_mode==="phone_live_quote").length;
