@@ -215,8 +215,8 @@ export async function getPhoneInstrumentData(symbol: string) {
   const previous = Number(rawQuote.priceYesterday);
   if (!Number.isFinite(price) || price <= 0) throw new Error("قیمت معتبر از TSETMC دریافت نشد.");
   const quote = {
-    symbol, name: exact.lVal30 || symbol, type: "stock", price,
-    change_pct: Number.isFinite(Number(rawQuote.priceChangePercent))
+    symbol, name: exact.lVal30 || symbol, type: inferInstrumentType(exact), price,
+    change_pct: rawQuote.priceChangePercent != null && Number.isFinite(Number(rawQuote.priceChangePercent))
       ? Number(rawQuote.priceChangePercent)
       : previous > 0 ? ((price - previous) / previous) * 100 : 0,
     data_mode: "phone_live_quote", source: "TSETMC",
