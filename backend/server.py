@@ -10,8 +10,10 @@ from pydantic import BaseModel, Field
 
 try:
     from .market import get_instrument, get_instruments
+    from .sources import probe_sources
 except ImportError:
     from market import get_instrument, get_instruments
+    from sources import probe_sources
 
 app = FastAPI(title="Sadi Market Intelligence API", version="0.2.0", description="Demo API. Market values are synthetic; no live exchange connection.")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
@@ -80,6 +82,11 @@ class ScenarioInput(BaseModel):
 
 @app.get("/health")
 def health(): return {"status":"ok","data_mode":DATA_MODE}
+
+@app.get("/api/sources/status")
+def sources_status():
+    """Report source reachability from this Render instance, not data validity."""
+    return probe_sources()
 
 @app.get("/api/market/overview")
 def market_overview():
