@@ -53,7 +53,7 @@ def account_payload():
     return {"cash": paper["cash"], "equity": equity, "total_pnl": pnl, "total_pnl_pct": pnl / initial * 100, "trades_count": len(paper["trades"]), "positions": positions, "trades": list(reversed(paper["trades"][-100:])), "data_mode": DATA_MODE}
 
 class WatchInput(BaseModel):
-    symbol: str
+    symbol: str = Field(min_length=1, max_length=32)
 class OrderInput(BaseModel):
     symbol: str
     side: str
@@ -123,8 +123,9 @@ def opportunities():
 def get_watchlist(): return [{"symbol":s} for s in sorted(watchlist)]
 @app.post("/api/watchlist")
 def add_watchlist(body: WatchInput):
-    if not get_instrument(body.symbol): raise HTTPException(404,"نماد پیدا نشد")
-    watchlist.add(body.symbol); return {"ok":True}
+    symbol = body.symbol.strip()
+    if not symbol: raise HTTPException(400,"نماد نامعتبر است")
+    watchlist.add(symbol); return {"ok":True}
 @app.delete("/api/watchlist/{symbol}")
 def remove_watchlist(symbol: str): watchlist.discard(symbol); return {"ok":True}
 
