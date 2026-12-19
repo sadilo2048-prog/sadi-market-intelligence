@@ -255,6 +255,18 @@ export async function enrichWithPhoneQuotes(rows: any[]) {
   return output;
 }
 
+function inferInstrumentType(row: any) {
+  const hint = normalizeSymbol([
+    row.cgrValCotTitle, row.cgrValCot, row.instrumentType, row.type,
+    row.lVal30, row.lVal18AFC,
+  ].filter(Boolean).join(" "));
+  if (/صندوق|ETF|fund/i.test(hint)) return "fund";
+  if (/اوراق|اوراق|اخزا|تسه|bond/i.test(hint)) return "bond";
+  if (/اختيار|اختیار|option|call|put/i.test(hint)) return "option";
+  if (/سهام|stock|عادي|معمولی/i.test(hint)) return "stock";
+  return "other";
+}
+
 async function getPhoneMarketMapRows() {
   const payload = await tsetmcJson<any>(
     "ClosingPrice/GetMarketMap?market=0&size=1920&sector=0&typeSelected=0&hEven=0",
@@ -267,9 +279,13 @@ async function getPhoneMarketMapRows() {
   const rows = candidate.map((row: any) => ({
     symbol: row.lVal18AFC ?? row.symbol ?? "",
     name: row.lVal30 ?? row.name ?? "",
-    type: "other",
+    type: inferInstrumentType(row),
     price: Number(row.pDrCotVal ?? row.pClosing ?? 0),
-    change_pct: Number(row.priceChangePercent ?? 0),
+    change_pct: Number.isFinite(Number(row.priceChangePercent))
+      ? Number(row.priceChangePercent)
+      : Number(row.priceYesterday) > 0
+        ? ((Number(row.pDrCotVal ?? row.pClosing) - Number(row.priceYesterday)) / Number(row.priceYesterday)) * 100
+        : null,
     volume: Number(row.qTotTran5J ?? 0),
     trade_count: Number(row.zTotTran ?? 0),
     traded_value: Number(row.qTotCap ?? 0),
@@ -277,7 +293,7 @@ async function getPhoneMarketMapRows() {
     data_mode: "phone_live_quote",
     received_at: new Date().toISOString(),
   })).filter((row: any) =>
-    row.symbol && Number.isFinite(row.price) && row.price > 0 && Number.isFinite(row.change_pct),
+    row.symbol && Number.isFinite(row.price) && row.price > 0 && row.change_pct !== null && Number.isFinite(row.change_pct),
   );
 
   if (rows.length === 0) throw new Error("نقشه بازار TSETMC خالی است؛ داده زنده قابل تأیید نیست.");
