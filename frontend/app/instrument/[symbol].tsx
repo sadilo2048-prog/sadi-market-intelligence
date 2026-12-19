@@ -51,7 +51,7 @@ export default function Instrument(){
  const value=(Number(qty)||0)*Number(quote.price??0);
  const fee=value*Number(d.fees?.[side]??0);
  return <View style={s.root}>
- <Header title={symbol} subtitle={`${quote.name??""} · ${TYPE_LABEL[quote.type]??""}`} back right={<Pressable onPress={()=>toggleWatch.mutate()}><Txt style={{color:colors.brand,fontSize:18}}>{isWatched?"★":"☆"}</Txt></Pressable>}/>
+ <Header title={symbol} subtitle={`${quote.name??""} · ${TYPE_LABEL[quote.type]??""}`} back right={d.live_only?null:<Pressable onPress={()=>toggleWatch.mutate()}><Txt style={{color:colors.brand,fontSize:18}}>{isWatched?"★":"☆"}</Txt></Pressable>}/>
  <ScrollView contentContainerStyle={{padding:spacing.lg,paddingBottom:spacing.xl}}>
  <SampleNotice/>
  <Row style={{justifyContent:"space-between",alignItems:"flex-start"}}><View><Money rial={Number(quote.price??0)} size={25}/>{quote.data_mode==="phone_live_quote"?<Txt style={{fontSize:10,color:colors.successText}}>قیمت مستقیم TSETMC · اینترنت گوشی</Txt>:null}</View><View style={{alignItems:"flex-start",gap:spacing.xs}}><Change value={Number(quote.change_pct??0)}/><DataBadge status={an.data_check?.status??"sample"}/></View></Row>
