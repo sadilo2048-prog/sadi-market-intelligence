@@ -121,7 +121,7 @@ export async function getPhoneQuote(symbol: string, fallback: any = {}) {
   const price = Number(quote.pDrCotVal ?? quote.pClosing);
   const previous = Number(quote.priceYesterday);
   if (!Number.isFinite(price) || price <= 0) throw new Error("قیمت معتبر از TSETMC دریافت نشد.");
-  const changePct = Number.isFinite(Number(quote.priceChangePercent))
+  const changePct = quote.priceChangePercent != null && Number.isFinite(Number(quote.priceChangePercent))
     ? Number(quote.priceChangePercent)
     : Number.isFinite(previous) && previous > 0 ? ((price - previous) / previous) * 100 : 0;
 
