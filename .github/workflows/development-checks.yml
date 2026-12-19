@@ -71,8 +71,7 @@ jobs:
       - run: npx expo export --platform android --output-dir dist
 
   android-debug:
-    name: Build standalone Android APK
-    if: vars.EXPO_PUBLIC_BACKEND_URL != ''
+    name: Build standalone Android test APK
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     env:
@@ -95,7 +94,7 @@ jobs:
       - run: cd android && ./gradlew assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: sadi-market-intelligence-standalone-apk
+          name: sadi-market-intelligence-phone-data-test-apk
           path: frontend/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14

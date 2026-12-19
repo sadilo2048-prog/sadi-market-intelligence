@@ -53,7 +53,7 @@ def account_payload():
     return {"cash": paper["cash"], "equity": equity, "total_pnl": pnl, "total_pnl_pct": pnl / initial * 100, "trades_count": len(paper["trades"]), "positions": positions, "trades": list(reversed(paper["trades"][-100:])), "data_mode": DATA_MODE}
 
 class WatchInput(BaseModel):
-    symbol: str
+    symbol: str = Field(min_length=1, max_length=32)
 class OrderInput(BaseModel):
     symbol: str
     side: str
@@ -90,10 +90,10 @@ def sources_status():
 
 @app.get("/api/market/overview")
 def market_overview():
-    rows = get_instruments()
-    positive = sum(1 for x in rows if x["change_pct"] > 0)
-    negative = sum(1 for x in rows if x["change_pct"] < 0)
-    return {"data_mode":DATA_MODE,"index":{"value":2_350_000,"change_pct":0.42},"market_status":"داده نمونه","breadth":{"positive":positive,"negative":negative},"real_money_flow":0,"total_value_traded":sum(x["price"]*100000 for x in rows),"monitor":{"top_gainers":sorted(rows,key=lambda x:x["change_pct"],reverse=True)[:3],"top_losers":sorted(rows,key=lambda x:x["change_pct"])[:3]}}
+    raise HTTPException(
+        status_code=503,
+        detail="داشبورد از این API داده زنده دریافت نمی‌کند؛ داده نمونه برای نمایش بازار ارائه نمی‌شود.",
+    )
 
 @app.get("/api/instruments")
 def instruments(): return get_instruments()
@@ -107,24 +107,25 @@ def instrument(symbol: str):
 
 @app.post("/api/instruments/{symbol}/ai")
 def instrument_ai(symbol: str):
-    item=get_instrument(symbol)
-    if not item: raise HTTPException(404,"نماد پیدا نشد")
-    ai_cache[symbol]={"content":"این تحلیل صرفاً متن نمونه برای بررسی رابط کاربری است. داده زنده، تحلیل هوشمند واقعی یا توصیه سرمایه‌گذاری ارائه نشده است.","created_at":now_iso()}
-    return {"ok":True,"data_mode":DATA_MODE}
+    raise HTTPException(
+        status_code=503,
+        detail="تحلیل هوشمند تا زمان اتصال داده معتبر و مدل تحلیل واقعی غیرفعال است.",
+    )
 
 @app.get("/api/opportunities")
 def opportunities():
-    out=[]
-    for i,item in enumerate(get_instruments()):
-        out.append({"symbol":item["symbol"],"signal":"neutral","score":55-i,"entry":int(item["price"]*.995),"stop_loss":int(item["price"]*.965),"take_profit_1":int(item["price"]*1.05),"reasons_not_to_trade":["داده نمونه است؛ سیگنال قابل استفاده معاملاتی نیست."],"data_mode":DATA_MODE})
-    return out
+    raise HTTPException(
+        status_code=503,
+        detail="سیگنال معاملاتی تا زمان دریافت و اعتبارسنجی قیمت، تاریخچه و داده بنیادی واقعی غیرفعال است.",
+    )
 
 @app.get("/api/watchlist")
 def get_watchlist(): return [{"symbol":s} for s in sorted(watchlist)]
 @app.post("/api/watchlist")
 def add_watchlist(body: WatchInput):
-    if not get_instrument(body.symbol): raise HTTPException(404,"نماد پیدا نشد")
-    watchlist.add(body.symbol); return {"ok":True}
+    symbol = body.symbol.strip()
+    if not symbol: raise HTTPException(400,"نماد نامعتبر است")
+    watchlist.add(symbol); return {"ok":True}
 @app.delete("/api/watchlist/{symbol}")
 def remove_watchlist(symbol: str): watchlist.discard(symbol); return {"ok":True}
 
@@ -161,8 +162,10 @@ def read_all_alerts():
 def get_reports(): return {"items":list(reversed(reports)),"data_mode":DATA_MODE}
 @app.post("/api/reports/generate")
 def generate_report():
-    item={"id":str(uuid4()),"title":"گزارش نمونه بازار","created_at":now_iso(),"content":"## گزارش نمایشی\n\nاین گزارش از داده‌های ساختگی تولید شده و تحلیل زنده بازار نیست.","opportunities":opportunities()[:5],"data_mode":DATA_MODE}
-    reports.append(item); return item
+    raise HTTPException(
+        status_code=503,
+        detail="تولید گزارش تا زمان اتصال و اعتبارسنجی منابع واقعی بازار متوقف است.",
+    )
 @app.get("/api/reports/{report_id}")
 def report_detail(report_id: str):
     item=next((r for r in reports if r["id"]==report_id),None)
@@ -211,60 +214,10 @@ def risk_size(body: RiskInput):
 
 @app.post("/api/backtest")
 def backtest(body: BacktestInput):
-    inst=get_instrument(body.symbol)
-    if not inst: raise HTTPException(404,"نماد پیدا نشد")
-    if body.strategy not in {"sma_cross","rsi_reversion","breakout"}: raise HTTPException(400,"راهبرد نامعتبر است")
-    closes=[float(x["close"]) for x in inst["history"]]
-    dates=[x["date"] for x in inst["history"]]
-    if len(closes)<25: raise HTTPException(400,"تاریخچه کافی برای بک‌تست وجود ندارد")
-    equity=float(body.capital); curve=[equity]; trades=[]; holding=False; entry_price=0.0; fees_paid=0.0
-    def sma(end_index, period):
-        sample=closes[end_index-period+1:end_index+1]
-        return sum(sample)/len(sample) if len(sample)==period else None
-    def rsi(end_index, period=14):
-        changes=[closes[j]-closes[j-1] for j in range(end_index-period+1,end_index+1)]
-        gains=sum(max(x,0) for x in changes)/period
-        losses=sum(max(-x,0) for x in changes)/period
-        if losses==0: return 100.0
-        rs=gains/losses
-        return 100-(100/(1+rs))
-    for i in range(20,len(closes)):
-        price=closes[i]
-        if body.strategy=="sma_cross":
-            a=sma(i,20); b=sma(i,50)
-            want=bool(a is not None and b is not None and a>b)
-        elif body.strategy=="rsi_reversion":
-            current_rsi=rsi(i)
-            want=True if current_rsi<30 else False if current_rsi>55 else holding
-        else:
-            breakout=max(closes[i-20:i])
-            want=True if price>breakout else False if price<sma(i,10) else holding
-        daily_return=(price/closes[i-1]-1) if holding else 0.0
-        equity*=1+daily_return
-        if want and not holding:
-            cost_rate=.00371+body.slippage_pct/100
-            fee=equity*cost_rate; equity-=fee; fees_paid+=fee
-            entry_price=price; holding=True
-            trades.append({"side":"buy","price":price,"pnl_pct":0.0,"date":dates[i]})
-        elif holding and not want:
-            proceeds_rate=.0088+body.slippage_pct/100
-            fee=equity*proceeds_rate; equity-=fee; fees_paid+=fee
-            pnl=(price/entry_price-1)*100 if entry_price else 0.0
-            trades.append({"side":"sell","price":price,"pnl_pct":pnl,"date":dates[i]})
-            holding=False; entry_price=0.0
-        curve.append(round(equity,2))
-    if holding:
-        fee=equity*(.0088+body.slippage_pct/100); equity-=fee; fees_paid+=fee
-        pnl=(closes[-1]/entry_price-1)*100 if entry_price else 0.0
-        trades.append({"side":"sell","price":closes[-1],"pnl_pct":pnl,"date":dates[-1]})
-        curve[-1]=round(equity,2)
-    ret=(equity/float(body.capital)-1)*100
-    peak=curve[0]; maxdd=0.0
-    for value in curve:
-        peak=max(peak,value); maxdd=max(maxdd,(peak-value)/peak*100 if peak else 0.0)
-    completed=[trades[i] for i in range(1,len(trades),2)]
-    wins=sum(1 for trade in completed if trade["pnl_pct"]>0)
-    return {"equity_curve":curve,"total_return_pct":ret,"buy_hold_return_pct":(closes[-1]/closes[0]-1)*100,"trades_count":len(completed),"win_rate_pct":wins/len(completed)*100 if completed else 0,"max_drawdown_pct":maxdd,"fees_paid":fees_paid,"final_equity":equity,"trades":trades,"data_mode":DATA_MODE}
+    raise HTTPException(
+        status_code=503,
+        detail="بک‌تست سمت سرور غیرفعال است؛ برای جلوگیری از استفاده از تاریخچه نمونه، محاسبه فقط با تاریخچه واقعی دریافتی مستقیم از گوشی انجام می‌شود.",
+    )
 
 @app.post("/api/scenario")
 def scenario(body: ScenarioInput):
