@@ -17,7 +17,7 @@ export default function Instrument(){
  const {symbol:raw}=useLocalSearchParams<{symbol:string}>(); const symbol=decodeURIComponent(raw??"");
  const qc=useQueryClient(),router=useRouter(),toast=useToast();
  const [tab,setTab]=useState("tech"),[tradeOpen,setTradeOpen]=useState(false),[orderOpen,setOrderOpen]=useState(false),[side,setSide]=useState<"buy"|"sell">("buy"),[qty,setQty]=useState("");
- const q=useQuery({queryKey:["inst",symbol],queryFn:async()=>{
+ const q=useQuery<any>({queryKey:["inst",symbol],queryFn:async()=>{
   const live=await getPhoneQuote(symbol,{symbol,name:symbol,type:"other"});
   return {
    quote:live,history:[],fees:{buy:0.00371,sell:0.0088},live_only:true,
