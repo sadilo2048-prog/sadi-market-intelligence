@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { api } from "@/src/api";
 import { getPhoneInstrumentData } from "@/src/phone-market";
+import { addToWatchlist, getWatchlist, removeFromWatchlist } from "@/src/watchlist";
 import { fmt, jalali, SIGNAL_LABEL, TYPE_LABEL } from "@/src/format";
 import { Field, Sheet } from "@/src/sheet";
 import { colors, spacing } from "@/src/theme";
@@ -28,10 +29,10 @@ export default function Instrument(){
    technical:live.technical,fundamental:{},liquidity:{},news:live.news,codal:live.codal,ai:null
   };
  }});
- const watch=useQuery({queryKey:["watchlist"],queryFn:()=>api<any[]>("/watchlist")});
+ const watch=useQuery({queryKey:["watchlist"],queryFn:()=>getWatchlist()});
  const isWatched=(watch.data??[]).some((w:any)=>w.symbol===symbol);
  const ai=useMutation({mutationFn:()=>api(`/instruments/${encodeURIComponent(symbol)}/ai`,{method:"POST"}),onSuccess:()=>qc.invalidateQueries({queryKey:["inst",symbol]}),onError:(e:any)=>toast(e.message,"error")});
- const toggleWatch=useMutation({mutationFn:()=>isWatched?api(`/watchlist/${encodeURIComponent(symbol)}`,{method:"DELETE"}):api("/watchlist",{method:"POST",body:{symbol}}),onSuccess:()=>{qc.invalidateQueries({queryKey:["watchlist"]});toast(isWatched?"از دیدبان حذف شد":"به دیدبان اضافه شد");},onError:(e:any)=>toast(e.message,"error")});
+ const toggleWatch=useMutation({mutationFn:()=>isWatched?removeFromWatchlist(symbol):addToWatchlist(symbol),onSuccess:()=>{qc.invalidateQueries({queryKey:["watchlist"]});toast(isWatched?"از دیدبان حذف شد":"به دیدبان اضافه شد");},onError:(e:any)=>toast(e.message,"error")});
  const alerts=useMutation({mutationFn:()=>{const plan=q.data?.analysis?.plan??{};return api("/price-alerts/bulk",{method:"POST",body:{symbol,entry:plan.entry,stop_loss:plan.stop_loss,take_profit:plan.take_profit_1}})},onSuccess:()=>{qc.invalidateQueries({queryKey:["alerts"]});toast("سه هشدار ورود، حد ضرر و حد سود ثبت شد");},onError:(e:any)=>toast(e.message,"error")});
  const trade=useMutation({mutationFn:()=>api("/paper/orders",{method:"POST",body:{symbol,side,qty:Number(qty)}}),onSuccess:()=>{setTradeOpen(false);setQty("");qc.invalidateQueries({queryKey:["paper"]});toast("معامله آزمایشی ثبت شد؛ سفارش واقعی ارسال نشد.");},onError:(e:any)=>toast(e.message,"error")});
  if(q.isLoading)return <View style={s.root}><Header title={symbol} back/><Loading/></View>;
