@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { api } from "@/src/api";
-import { getPhoneQuote } from "@/src/phone-market";
+import { getPhoneInstrumentData } from "@/src/phone-market";
 import { fmt, jalali, SIGNAL_LABEL, TYPE_LABEL } from "@/src/format";
 import { Field, Sheet } from "@/src/sheet";
 import { colors, spacing } from "@/src/theme";
@@ -18,14 +18,14 @@ export default function Instrument(){
  const qc=useQueryClient(),router=useRouter(),toast=useToast();
  const [tab,setTab]=useState("tech"),[tradeOpen,setTradeOpen]=useState(false),[orderOpen,setOrderOpen]=useState(false),[side,setSide]=useState<"buy"|"sell">("buy"),[qty,setQty]=useState("");
  const q=useQuery<any>({queryKey:["inst",symbol],queryFn:async()=>{
-  const live=await getPhoneQuote(symbol,{symbol,name:symbol,type:"other"});
+  const live=await getPhoneInstrumentData(symbol);
   return {
-   quote:live,history:[],fees:{buy:0.00371,sell:0.0088},live_only:true,
+   quote:live.quote,history:live.history,fees:{buy:0.00371,sell:0.0088},live_only:true,
    analysis:{
-    data_check:{status:"partial",note:"فقط قیمت جاری مستقیماً از TSETMC دریافت شده است. تاریخچه، شاخص‌های تکنیکال، اطلاعات بنیادی، اخبار، کدال و سیگنال معتبر هنوز در دسترس نیستند.",sources:[{name:"TSETMC · اینترنت گوشی",price:live.price}]},
-    scores:null,signal:"neutral",plan:{},reasons_not_to_trade:["برای این نماد هنوز داده کافی و تأییدشده برای تحلیل معاملاتی وجود ندارد."]
+    data_check:live.data_check,
+    scores:null,signal:"neutral",plan:{},reasons_not_to_trade:["برای این نماد هنوز داده بنیادی کامل و کنترل‌های لازم برای سیگنال معاملاتی وجود ندارد."]
    },
-   technical:{},fundamental:{},liquidity:{},news:[],codal:[],ai:null
+   technical:live.technical,fundamental:{},liquidity:{},news:live.news,codal:live.codal,ai:null
   };
  }});
  const watch=useQuery({queryKey:["watchlist"],queryFn:()=>api<any[]>("/watchlist")});
@@ -44,7 +44,7 @@ export default function Instrument(){
  <ScrollView contentContainerStyle={{padding:spacing.lg,paddingBottom:spacing.xl}}>
  {!d.live_only?<SampleNotice/>:null}
  <Row style={{justifyContent:"space-between",alignItems:"flex-start"}}><View><Money rial={Number(quote.price??0)} size={25}/>{quote.data_mode==="phone_live_quote"?<Txt style={{fontSize:10,color:colors.successText}}>قیمت مستقیم TSETMC · اینترنت گوشی</Txt>:null}</View><View style={{alignItems:"flex-start",gap:spacing.xs}}><Change value={Number(quote.change_pct??0)}/><DataBadge status={an.data_check?.status??"sample"}/></View></Row>
- {!d.live_only?<Card><LineChart data={(d.history??[]).map((h:any)=>Number(h.close))}/><Txt style={{fontSize:10,color:colors.muted}}>{d.history?.length?jalali(d.history[d.history.length-1].date):"تاریخچه موجود نیست"}</Txt></Card>:null}
+ {d.history?.length>0?<Card><Txt weight="bold">تاریخچه قیمت روزانه · TSETMC</Txt><LineChart data={(d.history??[]).map((h:any)=>Number(h.close))}/><Txt style={{fontSize:10,color:colors.muted}}>{d.history?.length?`${fmt(d.history.length)} رکورد · آخرین تاریخ ${jalali(d.history[d.history.length-1].date)}`:"تاریخچه موجود نیست"}</Txt></Card>:null}
  <Card><Txt weight="bold">اعتبارسنجی داده</Txt><Txt style={{fontSize:12,color:colors.muted,marginVertical:spacing.sm}}>{an.data_check?.note??"وضعیت داده نامشخص است."}</Txt>{(an.data_check?.sources??[]).map((x:any,i:number)=><KV key={i} k={x.name??"منبع"} v={x.price?fmt(x.price/10)+" تومان":"—"}/>)}</Card>
  {d.live_only ? (
  <>
@@ -79,7 +79,21 @@ export default function Instrument(){
  </View>;
 }
 function Details({d,tab}:{d:any;tab:string}){
- if(d.live_only)return <Card><Txt weight="bold">{TABS.find(x=>x.key===tab)?.label??"جزئیات"} · در انتظار داده معتبر</Txt><Txt style={{color:colors.muted,fontSize:12,marginTop:spacing.sm,lineHeight:21}}>این بخش هنوز از منبع قابل اتکا دریافت نشده است. هیچ مقدار نمونه یا محاسبه ساختگی به‌جای اطلاعات واقعی نمایش داده نمی‌شود.</Txt></Card>;
+ if(tab==="tech" && d.live_only){
+  const t=d.technical??{};
+  return <Card>
+   <KV k="روند بر پایه میانگین‌ها" v={t.trend??"—"}/>
+   <KV k="RSI (14)" v={t.rsi14==null?"—":fmt(t.rsi14,1)}/>
+   <KV k="MACD (12,26)" v={t.macd==null?"—":fmt(t.macd,2)}/>
+   <KV k="میانگین ۲۰ روزه" v={t.sma20==null?"—":fmt(t.sma20/10)}/>
+   <KV k="میانگین ۵۰ روزه" v={t.sma50==null?"—":fmt(t.sma50/10)}/>
+   <KV k="ATR (14)" v={t.atr14==null?"—":fmt(t.atr14/10)}/>
+   <KV k="حمایت / مقاومت ۲۰ روزه" v={t.support==null||t.resistance==null?"—":`${fmt(t.support/10)} / ${fmt(t.resistance/10)} تومان`}/>
+   <KV k="حجم نسبت به میانگین ۲۰ روزه" v={t.volume_ratio==null?"—":fmt(t.volume_ratio,2)}/>
+   <Txt style={{color:colors.muted,fontSize:11,marginTop:spacing.sm}}>شاخص‌ها فقط از تاریخچه روزانه دریافتی TSETMC محاسبه شده‌اند؛ این مقادیر به‌تنهایی سیگنال خرید یا فروش نیستند.</Txt>
+  </Card>;
+ }
+ if(d.live_only && (tab==="fund" || tab==="liq"))return <Card><Txt weight="bold">{TABS.find(x=>x.key===tab)?.label} · داده در دسترس نیست</Txt><Txt style={{color:colors.muted,fontSize:12,marginTop:spacing.sm,lineHeight:21}}>برای جلوگیری از نمایش اعداد ساختگی، این بخش تا دریافت صورت‌های مالی و داده‌های معتبر نقدشوندگی خالی نگه داشته شده است.</Txt></Card>;
  if(tab==="tech"){const t=d.technical??{};return <Card><KV k="روند" v={t.trend??"—"}/><KV k="RSI(14)" v={fmt(t.rsi14??0,1)}/><KV k="MACD" v={fmt(t.macd??0,1)}/><KV k="میانگین ۲۰ روزه" v={fmt((t.sma20??0)/10)}/><KV k="میانگین ۵۰ روزه" v={fmt((t.sma50??0)/10)}/><KV k="ATR(14)" v={fmt((t.atr14??0)/10)}/><KV k="حمایت / مقاومت" v={`${fmt((t.support??0)/10)} / ${fmt((t.resistance??0)/10)} تومان`}/><KV k="نسبت حجم به میانگین" v={fmt(t.volume_ratio??0,2)}/></Card>;}
  if(tab==="fund")return <Card>{Object.entries(d.fundamental??{}).filter(([k])=>k!=="score").map(([k,v]:any)=><KV key={k} k={FUND_LABELS[k]??k} v={v===null?"—":typeof v==="number"?fmt(v,Number.isInteger(v)?0:2):String(v)}/>)}</Card>;
  if(tab==="liq"){const l=d.liquidity??{};return <Card><KV k="میانگین ارزش معاملات ۲۰ روزه" v={<Money rial={Number(l.avg_value_20d??0)} size={12}/>}/><KV k="قدرت خریدار حقیقی" v={fmt(l.real_buy_power??0,2)}/><KV k="جریان پول حقیقی" v={<Money rial={Number(l.real_money_flow??0)} size={12}/>}/><KV k="وضعیت صف" v={l.queue??"—"}/></Card>;}
