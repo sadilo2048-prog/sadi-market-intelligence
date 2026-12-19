@@ -40,14 +40,17 @@ export default function Instrument(){
  const value=(Number(qty)||0)*Number(quote.price??0);
  const fee=value*Number(d.fees?.[side]??0);
  return <View style={s.root}>
- <Header title={symbol} subtitle={`${quote.name??""} · ${TYPE_LABEL[quote.type]??""}`} back right={d.live_only?null:<Pressable onPress={()=>toggleWatch.mutate()}><Txt style={{color:colors.brand,fontSize:18}}>{isWatched?"★":"☆"}</Txt></Pressable>}/>
+ <Header title={symbol} subtitle={`${quote.name??""} · ${TYPE_LABEL[quote.type]??""}`} back right={<Pressable onPress={()=>toggleWatch.mutate()}><Txt style={{color:colors.brand,fontSize:18}}>{isWatched?"★":"☆"}</Txt></Pressable>}/>
  <ScrollView contentContainerStyle={{padding:spacing.lg,paddingBottom:spacing.xl}}>
- <SampleNotice/>
+ {!d.live_only?<SampleNotice/>:null}
  <Row style={{justifyContent:"space-between",alignItems:"flex-start"}}><View><Money rial={Number(quote.price??0)} size={25}/>{quote.data_mode==="phone_live_quote"?<Txt style={{fontSize:10,color:colors.successText}}>قیمت مستقیم TSETMC · اینترنت گوشی</Txt>:null}</View><View style={{alignItems:"flex-start",gap:spacing.xs}}><Change value={Number(quote.change_pct??0)}/><DataBadge status={an.data_check?.status??"sample"}/></View></Row>
  {!d.live_only?<Card><LineChart data={(d.history??[]).map((h:any)=>Number(h.close))}/><Txt style={{fontSize:10,color:colors.muted}}>{d.history?.length?jalali(d.history[d.history.length-1].date):"تاریخچه موجود نیست"}</Txt></Card>:null}
  <Card><Txt weight="bold">اعتبارسنجی داده</Txt><Txt style={{fontSize:12,color:colors.muted,marginVertical:spacing.sm}}>{an.data_check?.note??"وضعیت داده نامشخص است."}</Txt>{(an.data_check?.sources??[]).map((x:any,i:number)=><KV key={i} k={x.name??"منبع"} v={x.price?fmt(x.price/10)+" تومان":"—"}/>)}</Card>
  {d.live_only ? (
- <Card><Txt weight="bold">نمایش محدود · داده مستقیم TSETMC</Txt><Txt style={{fontSize:12,color:colors.muted,marginTop:spacing.sm}}>قیمت و تغییر روز این نماد از اینترنت گوشی دریافت شده‌اند. چون اطلاعات تکمیلی این نماد در سرویس تحلیلی موجود نیست، امتیاز، سیگنال، تاریخچه و پیشنهاد ورود یا خروج نمایش داده نمی‌شوند.</Txt></Card>
+ <>
+ <Card><Txt weight="bold">نمایش محدود · داده مستقیم TSETMC</Txt><Txt style={{fontSize:12,color:colors.muted,marginTop:spacing.sm}}>قیمت و تغییر روز این نماد از اینترنت گوشی دریافت شده‌اند. امتیاز، سیگنال و پیشنهاد ورود یا خروج تا زمان تکمیل داده‌های معتبر غیرفعال می‌مانند.</Txt></Card>
+ <SectionTitle>جزئیات نماد</SectionTitle><Chips items={TABS} value={tab} onChange={setTab} testPrefix="analysis-tab"/><Details d={d} tab={tab}/>
+ </>
  ) : (
  <>
  <SectionTitle>امتیاز و سیگنال</SectionTitle><Card><Row style={{justifyContent:"space-between"}}><Txt weight="bold" style={{fontSize:22,color:colors.brand}}>{fmt(an.scores?.total??0)} از ۱۰۰</Txt><Badge label={SIGNAL_LABEL[an.signal]??"نامشخص"} tone={an.signal==="buy_watch"?"success":an.signal==="avoid"?"error":"muted"}/></Row>{Object.entries({technical:"تکنیکال",fundamental:"بنیادی",liquidity:"نقدشوندگی",news:"اخبار",market:"بازار"}).map(([k,l])=><KV key={k} k={l} v={fmt(an.scores?.[k]??0)}/>)}</Card>
@@ -76,6 +79,7 @@ export default function Instrument(){
  </View>;
 }
 function Details({d,tab}:{d:any;tab:string}){
+ if(d.live_only)return <Card><Txt weight="bold">{TABS.find(x=>x.key===tab)?.label??"جزئیات"} · در انتظار داده معتبر</Txt><Txt style={{color:colors.muted,fontSize:12,marginTop:spacing.sm,lineHeight:21}}>این بخش هنوز از منبع قابل اتکا دریافت نشده است. هیچ مقدار نمونه یا محاسبه ساختگی به‌جای اطلاعات واقعی نمایش داده نمی‌شود.</Txt></Card>;
  if(tab==="tech"){const t=d.technical??{};return <Card><KV k="روند" v={t.trend??"—"}/><KV k="RSI(14)" v={fmt(t.rsi14??0,1)}/><KV k="MACD" v={fmt(t.macd??0,1)}/><KV k="میانگین ۲۰ روزه" v={fmt((t.sma20??0)/10)}/><KV k="میانگین ۵۰ روزه" v={fmt((t.sma50??0)/10)}/><KV k="ATR(14)" v={fmt((t.atr14??0)/10)}/><KV k="حمایت / مقاومت" v={`${fmt((t.support??0)/10)} / ${fmt((t.resistance??0)/10)} تومان`}/><KV k="نسبت حجم به میانگین" v={fmt(t.volume_ratio??0,2)}/></Card>;}
  if(tab==="fund")return <Card>{Object.entries(d.fundamental??{}).filter(([k])=>k!=="score").map(([k,v]:any)=><KV key={k} k={FUND_LABELS[k]??k} v={v===null?"—":typeof v==="number"?fmt(v,Number.isInteger(v)?0:2):String(v)}/>)}</Card>;
  if(tab==="liq"){const l=d.liquidity??{};return <Card><KV k="میانگین ارزش معاملات ۲۰ روزه" v={<Money rial={Number(l.avg_value_20d??0)} size={12}/>}/><KV k="قدرت خریدار حقیقی" v={fmt(l.real_buy_power??0,2)}/><KV k="جریان پول حقیقی" v={<Money rial={Number(l.real_money_flow??0)} size={12}/>}/><KV k="وضعیت صف" v={l.queue??"—"}/></Card>;}
