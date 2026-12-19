@@ -226,11 +226,10 @@ export async function getPhoneInstrumentData(symbol: string) {
     traded_value: Number(rawQuote.qTotCap ?? 0), day_change: Number(rawQuote.priceChange ?? 0),
   };
   const technical = calculateTechnical(history);
-  const historyReady = history.length >= 50;
   return {
     quote, history, technical, codal, news, live_only: true,
     data_check: {
-      status: historyReady ? "partial" : "partial",
+      status: "partial",
       note: `قیمت جاری از TSETMC دریافت شده است. ${history.length} رکورد تاریخچه روزانه دریافت شد. ${codal.length} فراداده اطلاعیه کدال و ${news.length} پیام منبع بازار دریافت شد. این داده‌ها هنوز برای محاسبه بنیادی و صدور سیگنال کافی نیستند.`,
       sources: [
         { name: "TSETMC · قیمت زنده", received_at: quote.received_at, source_date: quote.source_date, price },
@@ -281,7 +280,7 @@ async function getPhoneMarketMapRows() {
     name: row.lVal30 ?? row.name ?? "",
     type: inferInstrumentType(row),
     price: Number(row.pDrCotVal ?? row.pClosing ?? 0),
-    change_pct: Number.isFinite(Number(row.priceChangePercent))
+    change_pct: row.priceChangePercent != null && Number.isFinite(Number(row.priceChangePercent))
       ? Number(row.priceChangePercent)
       : Number(row.priceYesterday) > 0
         ? ((Number(row.pDrCotVal ?? row.pClosing) - Number(row.priceYesterday)) / Number(row.priceYesterday)) * 100
