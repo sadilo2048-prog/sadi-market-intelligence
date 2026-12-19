@@ -18,7 +18,20 @@ export default function Instrument(){
  const qc=useQueryClient(),router=useRouter(),toast=useToast();
  const [tab,setTab]=useState("tech"),[tradeOpen,setTradeOpen]=useState(false),[orderOpen,setOrderOpen]=useState(false),[side,setSide]=useState<"buy"|"sell">("buy"),[qty,setQty]=useState("");
  const q=useQuery({queryKey:["inst",symbol],queryFn:async()=>{
-  const base=await api<any>(`/instruments/${encodeURIComponent(symbol)}`);
+  let base:any;
+  try{
+   base=await api<any>(`/instruments/${encodeURIComponent(symbol)}`);
+  }catch{
+   const live=await getPhoneQuote(symbol,{symbol,name:symbol,type:"other"});
+   return {
+    quote:live,history:[],fees:{buy:0.00371,sell:0.0088},live_only:true,
+    analysis:{
+     data_check:{status:"partial",note:"این نماد مستقیماً از TSETMC و اینترنت گوشی دریافت شده است؛ تاریخچه، اطلاعات بنیادی، اخبار و تحلیل این نماد هنوز در دسترس نیستند.",sources:[{name:"TSETMC · اینترنت گوشی",price:live.price}]},
+     scores:null,signal:"neutral",plan:{},reasons_not_to_trade:["برای این نماد هنوز داده کافی برای تحلیل معتبر وجود ندارد."]
+    },
+    technical:{},fundamental:{},liquidity:{},news:[],codal:[],ai:null
+   };
+  }
   try{
    const live=await getPhoneQuote(symbol,base.quote);
    return {...base,quote:{...base.quote,...live},analysis:{...base.analysis,data_check:{status:"partial",note:"قیمت و تغییر روز از TSETMC مستقیماً با اینترنت گوشی دریافت شده‌اند. تاریخچه، شاخص‌ها، تحلیل بنیادی و سیگنال‌ها هنوز داده نمونه‌اند و نباید مبنای معامله قرار گیرند.",sources:[{name:"TSETMC · اینترنت گوشی",price:live.price}]}}};
@@ -44,6 +57,10 @@ export default function Instrument(){
  <Row style={{justifyContent:"space-between",alignItems:"flex-start"}}><View><Money rial={Number(quote.price??0)} size={25}/>{quote.data_mode==="phone_live_quote"?<Txt style={{fontSize:10,color:colors.successText}}>قیمت مستقیم TSETMC · اینترنت گوشی</Txt>:null}</View><View style={{alignItems:"flex-start",gap:spacing.xs}}><Change value={Number(quote.change_pct??0)}/><DataBadge status={an.data_check?.status??"sample"}/></View></Row>
  <Card><LineChart data={(d.history??[]).map((h:any)=>Number(h.close))}/><Txt style={{fontSize:10,color:colors.muted}}>{d.history?.length?jalali(d.history[d.history.length-1].date):"تاریخچه موجود نیست"}</Txt></Card>
  <Card><Txt weight="bold">اعتبارسنجی داده</Txt><Txt style={{fontSize:12,color:colors.muted,marginVertical:spacing.sm}}>{an.data_check?.note??"وضعیت داده نامشخص است."}</Txt>{(an.data_check?.sources??[]).map((x:any,i:number)=><KV key={i} k={x.name??"منبع"} v={x.price?fmt(x.price/10)+" تومان":"—"}/>)}</Card>
+ {d.live_only ? (
+ <Card><Txt weight="bold">نمایش محدود · داده مستقیم TSETMC</Txt><Txt style={{fontSize:12,color:colors.muted,marginTop:spacing.sm}}>قیمت و تغییر روز این نماد از اینترنت گوشی دریافت شده‌اند. چون اطلاعات تکمیلی این نماد در سرویس تحلیلی موجود نیست، امتیاز، سیگنال، تاریخچه و پیشنهاد ورود یا خروج نمایش داده نمی‌شوند.</Txt></Card>
+ ) : (
+ <>
  <SectionTitle>امتیاز و سیگنال</SectionTitle><Card><Row style={{justifyContent:"space-between"}}><Txt weight="bold" style={{fontSize:22,color:colors.brand}}>{fmt(an.scores?.total??0)} از ۱۰۰</Txt><Badge label={SIGNAL_LABEL[an.signal]??"نامشخص"} tone={an.signal==="buy_watch"?"success":an.signal==="avoid"?"error":"muted"}/></Row>{Object.entries({technical:"تکنیکال",fundamental:"بنیادی",liquidity:"نقدشوندگی",news:"اخبار",market:"بازار"}).map(([k,l])=><KV key={k} k={l} v={fmt(an.scores?.[k]??0)}/>)}</Card>
  <SectionTitle>ایده ورود و خروج</SectionTitle><Card><KV k="ورود" v={<Money rial={Number(plan.entry??0)} size={12}/>}/><KV k="حد ضرر" v={<Money rial={Number(plan.stop_loss??0)} size={12}/>}/><KV k="حد سود اول" v={<Money rial={Number(plan.take_profit_1??0)} size={12}/>}/><KV k="حد سود دوم" v={<Money rial={Number(plan.take_profit_2??0)} size={12}/>}/><KV k="بازده به ریسک" v={fmt(plan.risk_reward??0,2)}/><Txt style={{fontSize:12,color:colors.muted,marginVertical:spacing.sm}}>{plan.exit_idea??"—"}</Txt><Btn label="ساخت هشدارهای ورود، حد ضرر و حد سود" icon="notifications-outline" variant="ghost" loading={alerts.isPending} onPress={()=>alerts.mutate()}/></Card>
  <Card><Txt weight="bold" style={{color:colors.warning}}>دلایل عدم معامله</Txt>{(an.reasons_not_to_trade??[]).length===0?<Txt style={{color:colors.muted}}>دلیلی ثبت نشده است.</Txt>:(an.reasons_not_to_trade??[]).map((x:string,i:number)=><Txt key={i} style={{fontSize:12,color:colors.onSurfaceTertiary}}>• {x}</Txt>)}</Card>
@@ -51,6 +68,8 @@ export default function Instrument(){
  <Btn style={{marginTop:spacing.sm}} label="بک‌تست این نماد" variant="ghost" icon="time-outline" onPress={()=>router.push(`/backtest?symbol=${encodeURIComponent(symbol)}`)}/>
  <SectionTitle>جزئیات تحلیل</SectionTitle><Chips items={TABS} value={tab} onChange={setTab} testPrefix="analysis-tab"/><Details d={d} tab={tab}/>
  <SectionTitle>تحلیل هوشمند سادی · نسخه نمایشی</SectionTitle><Card>{d.ai?<><Txt style={{color:colors.muted,fontSize:11,marginBottom:spacing.sm}}>تهیه‌شده در {jalali(d.ai.created_at,true)}</Txt><Markdown text={d.ai.content}/></>:<Txt style={{color:colors.muted}}>این متن نمونه است؛ اتصال مدل هوش مصنوعی هنوز فعال نشده است.</Txt>}<Btn style={{marginTop:spacing.md}} label={d.ai?"بازسازی متن نمونه":"نمایش متن نمونه"} icon="sparkles" loading={ai.isPending} onPress={()=>ai.mutate()}/></Card>
+ </>
+ )}
  </ScrollView>
  <Sheet visible={tradeOpen} onClose={()=>setTradeOpen(false)} title={`معامله آزمایشی ${symbol}`} testID="paper-trade-sheet">
  <Row><Btn label="خرید" variant={side==="buy"?"primary":"ghost"} onPress={()=>setSide("buy")}/><Btn label="فروش" variant={side==="sell"?"primary":"ghost"} onPress={()=>setSide("sell")}/></Row>
