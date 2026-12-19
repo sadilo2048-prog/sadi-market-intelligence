@@ -90,10 +90,10 @@ def sources_status():
 
 @app.get("/api/market/overview")
 def market_overview():
-    rows = get_instruments()
-    positive = sum(1 for x in rows if x["change_pct"] > 0)
-    negative = sum(1 for x in rows if x["change_pct"] < 0)
-    return {"data_mode":DATA_MODE,"index":{"value":2_350_000,"change_pct":0.42},"market_status":"داده نمونه","breadth":{"positive":positive,"negative":negative},"real_money_flow":0,"total_value_traded":sum(x["price"]*100000 for x in rows),"monitor":{"top_gainers":sorted(rows,key=lambda x:x["change_pct"],reverse=True)[:3],"top_losers":sorted(rows,key=lambda x:x["change_pct"])[:3]}}
+    raise HTTPException(
+        status_code=503,
+        detail="داشبورد از این API داده زنده دریافت نمی‌کند؛ داده نمونه برای نمایش بازار ارائه نمی‌شود.",
+    )
 
 @app.get("/api/instruments")
 def instruments(): return get_instruments()
@@ -107,17 +107,17 @@ def instrument(symbol: str):
 
 @app.post("/api/instruments/{symbol}/ai")
 def instrument_ai(symbol: str):
-    item=get_instrument(symbol)
-    if not item: raise HTTPException(404,"نماد پیدا نشد")
-    ai_cache[symbol]={"content":"این تحلیل صرفاً متن نمونه برای بررسی رابط کاربری است. داده زنده، تحلیل هوشمند واقعی یا توصیه سرمایه‌گذاری ارائه نشده است.","created_at":now_iso()}
-    return {"ok":True,"data_mode":DATA_MODE}
+    raise HTTPException(
+        status_code=503,
+        detail="تحلیل هوشمند تا زمان اتصال داده معتبر و مدل تحلیل واقعی غیرفعال است.",
+    )
 
 @app.get("/api/opportunities")
 def opportunities():
-    out=[]
-    for i,item in enumerate(get_instruments()):
-        out.append({"symbol":item["symbol"],"signal":"neutral","score":55-i,"entry":int(item["price"]*.995),"stop_loss":int(item["price"]*.965),"take_profit_1":int(item["price"]*1.05),"reasons_not_to_trade":["داده نمونه است؛ سیگنال قابل استفاده معاملاتی نیست."],"data_mode":DATA_MODE})
-    return out
+    raise HTTPException(
+        status_code=503,
+        detail="سیگنال معاملاتی تا زمان دریافت و اعتبارسنجی قیمت، تاریخچه و داده بنیادی واقعی غیرفعال است.",
+    )
 
 @app.get("/api/watchlist")
 def get_watchlist(): return [{"symbol":s} for s in sorted(watchlist)]
@@ -161,8 +161,10 @@ def read_all_alerts():
 def get_reports(): return {"items":list(reversed(reports)),"data_mode":DATA_MODE}
 @app.post("/api/reports/generate")
 def generate_report():
-    item={"id":str(uuid4()),"title":"گزارش نمونه بازار","created_at":now_iso(),"content":"## گزارش نمایشی\n\nاین گزارش از داده‌های ساختگی تولید شده و تحلیل زنده بازار نیست.","opportunities":opportunities()[:5],"data_mode":DATA_MODE}
-    reports.append(item); return item
+    raise HTTPException(
+        status_code=503,
+        detail="تولید گزارش تا زمان اتصال و اعتبارسنجی منابع واقعی بازار متوقف است.",
+    )
 @app.get("/api/reports/{report_id}")
 def report_detail(report_id: str):
     item=next((r for r in reports if r["id"]==report_id),None)
