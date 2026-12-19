@@ -12,11 +12,13 @@ const FILTERS=[{key:"all",label:"همه"},{key:"watchlist",label:"دیدبان"}
 export default function Markets(){
  const router=useRouter(); const [filter,setFilter]=useState("all");
  const q=useQuery({queryKey:["instruments"],queryFn:async()=>{
-  const base=await api<any[]>("/instruments");
+  // Prefer the phone's direct TSETMC connection. Render is only a fallback,
+  // so a blocked/unreachable Render instance cannot prevent live phone data.
   try{
    const live=await getPhoneMarketInstruments();
    if(live.length>0)return live;
   }catch{}
+  const base=await api<any[]>("/instruments");
   return enrichWithPhoneQuotes(base);
  },refetchInterval:60000});
  const watch=useQuery({queryKey:["watchlist"],queryFn:()=>api<any[]>("/watchlist")});
