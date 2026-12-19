@@ -74,6 +74,12 @@ export default function Portfolio() {
               <View style={{ flex: 1 }}><Txt style={styles.label}>سود/زیان کل</Txt><Money rial={a.total_pnl} size={14} testID="portfolio-pnl" /></View>
             </Row>
           </Card>
+          <Card testID="paper-data-disclaimer">
+            <Txt weight="bold" style={{ color: colors.warning }}>محیط شبیه‌سازی — نه پرتفوی واقعی</Txt>
+            <Txt style={{ color: colors.onSurfaceTertiary, fontSize: 11, marginTop: spacing.xs, lineHeight: 20 }}>
+              موجودی اولیه، قیمت‌های این حساب و ارزش‌گذاری دارایی‌ها نمونه و آزمایشی‌اند و به قیمت زنده یا حساب کارگزاری متصل نیستند. هیچ سفارش واقعی ارسال نمی‌شود.
+            </Txt>
+          </Card>
           <Card testID="real-money-gate">
             <Row style={{ gap: spacing.sm }}>
               <Ionicons name={realMoneyReady ? "shield-checkmark" : "school-outline"} size={18} color={colors.brand} />
