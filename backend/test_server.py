@@ -9,14 +9,14 @@ import server
 client = TestClient(server.app)
 
 
-def test_health_and_market_are_explicitly_sample():
+def test_health_and_sample_market_overview_are_not_served_as_live():
     health = client.get("/health")
     assert health.status_code == 200
     assert health.json()["data_mode"] == "sample"
 
     overview = client.get("/api/market/overview")
-    assert overview.status_code == 200
-    assert overview.json()["data_mode"] == "sample"
+    assert overview.status_code == 503
+    assert "داده نمونه" in overview.json()["detail"]
 
 
 def test_instrument_and_watchlist_flow():
@@ -62,11 +62,10 @@ def test_bulk_alerts_are_created_together():
     assert invalid.status_code == 400
 
 
-def test_report_generation_and_read_all():
+def test_sample_report_generation_is_disabled_and_alerts_still_work():
     generated = client.post("/api/reports/generate")
-    assert generated.status_code == 200
-    report_id = generated.json()["id"]
-    assert client.get(f"/api/reports/{report_id}").status_code == 200
+    assert generated.status_code == 503
+    assert "منابع واقعی" in generated.json()["detail"]
 
     assert client.post("/api/alerts/read-all").status_code == 200
     assert client.get("/api/alerts").status_code == 200
